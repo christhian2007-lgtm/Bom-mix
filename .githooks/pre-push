@@ -1,0 +1,3 @@
+#!/bin/sh
+# não envia telas que não passaram na conferência visual
+exec node ferramentas/trava.js

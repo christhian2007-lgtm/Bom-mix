@@ -1,12 +1,24 @@
 // Bom Mix · entrada e rotas
-import { h, $, pinta, marca, avisar, campo, janela, guardaSegura, pinPad, ligaPin, limpaPin, cel } from './base.js'
+import { h, $, pinta, marca, avisar, quando, campo, janela, guardaSegura, pinPad, ligaPin, limpaPin, cel } from './base.js'
 import { ApiServidor } from './api.js'
-import { abrirPdv, obterFila } from './pdv.js'
-import { abrirRetaguarda } from './retaguarda.js'
+import { abrirPdv, obterFila, vendaAberta } from './pdv.js'
+import { abrirRetaguarda, retomar } from './retaguarda.js'
+import * as RA from './rascunhos.js'
+import { vigiar, acabouDeAtualizar, avisarAtualizado } from './atualizar.js'
 import { balanca } from './gestor-balanca.js'
 const api = globalThis.BOMMIX_API ?? new ApiServidor(), app = $('#app'); let instalar = false, email = '', falhou = '', demo = !!api.demo
 if (api.demo) balanca.salvar({ simulador: true })
-api.aoPerderSessao = () => rota()
+api.aoPerderSessao = () => { ofereceu = false; rota() }
+let ofereceu = false, atualizou = false
+/** depois de entrar: o que ficou pela metade */
+function oferecer(r) {
+  if (ofereceu || api.demo) return; ofereceu = true; const at = atualizou; atualizou = false
+  const venda = r !== 'caixa' && vendaAberta(), l = api.eu.papel === 'operador' ? [] : RA.doDono().filter((x) => !x.fechou && x.abrir?.hash && x.abrir.hash !== 'caixa')
+  if (at) avisarAtualizado(r === 'caixa' && vendaAberta() ? 'Sua venda está aqui.' : ''); if (!venda && !l.length) return
+  if (at && l.length === 1 && !venda) return retomar(l[0])
+  const d = janela('Continuar de onde parou?', h`<p class="mu">Isto ficou pela metade e está guardado neste aparelho.</p><div>${venda ? h`<div class="kv"><span><b>Venda aberta</b><div class="mu pq">${venda.itens.length} ${venda.itens.length === 1 ? 'item' : 'itens'}${venda.em ? ' · ' + quando(venda.em) : ''}</div></span><button type="button" class="b m" data-v>Continuar</button></div>` : ''}${l.map((x, n) => h`<div class="kv"><span><b>${x.titulo}</b><div class="mu pq">${quando(x.em)}</div></span><button type="button" class="b m" data-n="${n}">Continuar</button></div>`)}</div><div class="lin f">${l.length ? h`<button type="button" class="b s" data-larga>Descartar ${venda ? 'cadastros' : 'tudo'}</button>` : ''}<button class="b">Agora não</button></div>`, { rasc: false, aoEnviar: () => {} })
+  d.addEventListener('click', (e) => { const n = e.target.dataset.n; if (n != null) { d.close(); retomar(l[n]) } if ('v' in e.target.dataset) { d.close(); RA.contexto.auto = 'venda'; location.hash = '#caixa' } if ('larga' in e.target.dataset) { for (const x of l) RA.apagar(x.chave); d.close(); avisar('Descartado.') } })
+}
 async function rota() {
   for (const d of document.querySelectorAll('dialog')) d.close()
   if (falhou) return void pinta(app, h`<div class="ent"><div class="c pilha">${marca}<h2>Não foi possível abrir</h2><p class="mu">${falhou}</p></div></div>`)
@@ -14,13 +26,13 @@ async function rota() {
   const r = location.hash.slice(1) || (api.eu.papel === 'operador' ? 'caixa' : 'inicio')
   if (r === 'sair') { await api.sair(); history.replaceState(null, '', '#entrar'); return entrar() }
   const el = pinta(app, h`${demo ? h`<div class="demo">Demonstração com dados fictícios</div>` : ''}<div style="height:${demo ? 'calc(100% - 28px)' : '100%'}"></div>`).lastElementChild
-  scrollTo(0, 0)
-  try { if (r === 'caixa') await abrirPdv(el, api); else if (api.eu.papel === 'operador' && r !== 'balanca') location.hash = '#caixa'; else await abrirRetaguarda(el, api, r) }
+  scrollTo(0, 0); RA.contexto.dono = api.eu.id
+  try { if (r === 'caixa') await abrirPdv(el, api); else if (api.eu.papel === 'operador' && r !== 'balanca') location.hash = '#caixa'; else await abrirRetaguarda(el, api, r); if (api.eu && el.isConnected) oferecer(r) }
   catch (x) { if (api.eu) pinta(el, h`<div class="ent"><div class="c pilha"><h2>Não foi possível abrir</h2><p class="mu">${x.message}</p><a class="b" href="">Tentar de novo</a></div></div>`) }
 }
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); globalThis.BOMMIX_INSTALAR = e })
 const lembrar = (u) => { if (!demo) { guardaSegura.setItem('bommix.ultimo', u.email || u.codigo); guardaSegura.setItem('bommix.nome', u.nome) } }
-async function depois(r) { if (r?.mfa) return segunda(r); const u = api.eu; lembrar(u); obterFila(api).processar(); if (/^#?(entrar)?$/.test(location.hash)) history.replaceState(null, '', u.papel === 'operador' ? '#caixa' : '#inicio'); rota() }
+async function depois(r) { ofereceu = false; if (r?.mfa) return segunda(r); const u = api.eu; lembrar(u); obterFila(api).processar(); if (/^#?(entrar)?$/.test(location.hash)) history.replaceState(null, '', u.papel === 'operador' ? '#caixa' : '#inicio'); rota() }
 /** celular conhecido: só o PIN, como desbloquear o aparelho */
 function entrarPin(q) {
   const nome = (guardaSegura.getItem('bommix.nome') || q).split(' ')[0]
@@ -52,4 +64,5 @@ addEventListener('hashchange', rota)
 if (api.nuvem) pinta(app, h`<div class="ent"><div class="pilha" style="text-align:center">${marca}<p class="mu">Abrindo…</p></div></div>`)
 try { const s = await api.situacao(); instalar = s.instalar; demo = s.demonstracao; email = s.email ?? '' } catch (x) { if (api.nuvem) falhou = x.message /* no sistema instalado, abre do cache */ }
 if (!api.demo && !api.nuvem && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
+if (!api.demo && !api.nuvem) { atualizou = acabouDeAtualizar(); if (atualizou) RA.contexto.auto = 'venda'; vigiar(() => { const v = vendaAberta(), n = RA.doDono().filter((x) => !x.fechou).length; return v ? 'A venda aberta fica guardada e volta sozinha.' : n ? 'O que você digitou fica guardado e volta depois.' : '' }) }
 rota()

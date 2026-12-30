@@ -3,6 +3,8 @@
   "name": "bom-mix",
   "main": "./cf/worker.js",
   "compatibility_date": "2026-09-01",
+  // trava: sem a conferência visual aprovada (npm run telas), a publicação para aqui
+  "build": { "command": "node ferramentas/trava.js" },
   "workers_dev": true,
   "preview_urls": false,
   "vars": { "SERVIDOR": "https://xlnnaidsauogpioxaurd.supabase.co" },

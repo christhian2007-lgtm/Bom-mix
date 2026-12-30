@@ -5,5 +5,8 @@
 - Histórico (eventos e trilha) nunca é alterado. Migrations só aditivas.
 - Permissão é sempre conferida no servidor: `servidor.js` (loja) e `online/central.js` (online). Mudou um, confira o outro.
 - Mudou `online/`, `seguranca.js` ou `public/nucleo/`: rode `node ferramentas/juntar-funcao.js` e publique a função `api` do Supabase ANTES de enviar as telas.
+- **Trava das telas:** qualquer mudança em `public/` só publica depois de `npm run telas` passar com zero defeito (abre todas as telas e janelas em 8 tamanhos, testa recuperação e atualização, e carimba a versão). Nunca editar `testes/telas/aprovado.json` nem `public/versao.*` à mão, nem afrouxar `regras.js` para passar: corrigir a tela.
+- Página nova entra sozinha na conferência. Janela nova abre por `data-a` em `main.acoes`; se tiver linhas que se repetem, passar `rasc: { ler, por }` para ela também se recuperar.
+- Subir a versão em `package.json` a cada publicação. Para a equipe, o aviso diz só "Melhorias e correções".
 - Telas mudaram: suba o número do cache em `public/sw.js`.
 - Testes: `npm test`. Os do online precisam de Postgres (PGHOST, PGPORT, PGUSER). Usar só dados fictícios.

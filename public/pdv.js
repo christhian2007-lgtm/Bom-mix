@@ -5,6 +5,7 @@ import { totalItem, divR, METODOS } from './nucleo/motor.js'
 import { lerEtiqueta } from './nucleo/balanca.js'
 import { montar } from './nucleo/documentos.js'
 import { pluInterno } from './nucleo/balanca.js'
+import * as RA from './rascunhos.js'
 import { arte } from './arte.js'
 import { balanca, ESTADO } from './gestor-balanca.js'
 
@@ -15,7 +16,7 @@ let api, fila, base, sessao, v, sel = null, sug = [], sugN = 0, raiz, relogio, r
 const vazia = () => ({ itens: [], descontoCent: 0, autorizacao: undefined })
 const bruto = () => v.itens.reduce((t, i) => t + i.totalCent, 0), total = () => bruto() - v.descontoCent
 const sairPara = () => (api.eu.papel === 'operador' ? '#sair' : '#inicio')
-const guardar = () => G.set('rascunho', v)
+const guardar = () => { v.em = new Date().toISOString(); G.set('rascunho', v) }
 
 export function obterFila(a) { if (!fila) { fila = new Fila({ enviar: (it) => a.enviar(it), aoMudar: () => { if (raiz?.isConnected) topo() } }); setInterval(() => fila.itens.length && a.eu && fila.processar(), 4000) } return fila }
 function mandar(tipo, dados, autorizacao) { const cmd = { id: novoId(), tipo, em: new Date().toISOString(), por: api.eu.id, dados }; fila.por({ cmd, autorizacao }); fila.processar().then(() => { if (!fila.itens.length) atualizar() }); return cmd.id }
@@ -34,7 +35,7 @@ export async function abrirPdv(el, a) {
   await fila.processar(); await atualizar()
   if (!base) return pinta(el, h`<div class="ent"><div class="c pilha"><h2>O caixa precisa do servidor na primeira vez</h2><p class="mu">Abra o sistema no computador da loja e tente de novo.</p><a class="b" href="">Tentar de novo</a></div></div>`)
   if (!sessao) return telaAbrir()
-  tela(); balanca.ouvintes.add(aoPesar); balanca.iniciar()
+  RA.contexto.atual = null; tela(); recuperar(); balanca.ouvintes.add(aoPesar); balanca.iniciar()
   clearInterval(relogio); relogio = setInterval(() => raiz.isConnected ? visor() : fechou(), 1000); clearInterval(relogio2); relogio2 = setInterval(() => raiz.isConnected ? atualizar().catch(() => {}) : clearInterval(relogio2), 60e3)
 }
 function fechou() { clearInterval(relogio); balanca.ouvintes.delete(aoPesar) }
@@ -95,6 +96,14 @@ const lista = () => {
   pinta($('.tot', raiz), h`<span class="mu">Total · ${v.itens.length} ${v.itens.length === 1 ? 'item' : 'itens'}${v.descontoCent ? h` · desconto ${R(v.descontoCent)}` : ''}</span><strong>${R(total())}</strong>`)
   const bar = $('.barra', raiz); if (bar) { bar.hidden = !v.itens.length; pinta(bar, h`<span class="qt">${v.itens.length}</span><span>Ver cesta</span><b>${R(total())}</b>`); if (!v.itens.length) $('.folha', raiz).classList.remove('on') }
   for (const b of $$('[data-a=pagar],[data-a=rapida],[data-a=cancelar],[data-a=desconto]', raiz)) b.disabled = !v.itens.length
+}
+let retomada = false // só pergunta uma vez por abertura do app
+export const vendaAberta = () => { const r = G.get('rascunho', null); return r?.itens?.length ? r : null }
+/** a venda que estava aberta quando o app fechou, caiu ou atualizou */
+function recuperar() {
+  if (retomada) return; retomada = true; if (!v.itens.length) return; if (RA.contexto.auto === 'venda') { RA.contexto.auto = null; return avisar('Sua venda voltou do jeito que estava.') }
+  const d = janela('Continuar a venda aberta?', h`<p class="mu">Ela ficou aberta${v.em ? ' às ' + hora(v.em) : ''} e não foi concluída.</p><div>${v.itens.map((i) => h`<div class="kv"><span>${i.nome}<div class="mu pq">${Q(i.qtd, i.unidade)}</div></span><b class="n">${R(i.totalCent)}</b></div>`)}</div>${v.pg?.length ? h`<p class="nota">Já registrado: ${v.pg.map((p) => `${NOME_METODO[p.metodo]} ${R(p.valorCent)}`).join(', ')}. Continue para receber o que falta.</p>` : ''}<div class="kv"><b>Total</b><b class="n">${R(total())}</b></div><div class="lin f"><button type="button" class="b s" data-larga>Descartar</button><button class="b" autofocus>Continuar venda</button></div>`, { rasc: false, aoEnviar: () => { if (v.pg?.length) setTimeout(() => acoes.pagar(), 60) }, aoFechar: limpar })
+  $('[data-larga]', d).onclick = () => { d.close(); acoes.cancelar() }
 }
 function visor() {
   const el = $('.placa', raiz); if (!el) return
@@ -173,9 +182,9 @@ const acoes = {
   papel() { const d = janela('Impressões pendentes', h`<p class="mu">A venda já está salva. Falta só o papel.</p><div>${semPapel.map((i) => h`<div class="kv"><span>${{ venda: 'Comprovante', abertura: 'Abertura', movimento: 'Sangria ou suprimento', fechamento: 'Fechamento', etiqueta: 'Etiquetas', teste: 'Teste' }[i.tipo] ?? i.tipo}<div class="mu pq">${hora(i.em)} · ${i.erro ?? 'na fila'}</div></span><span class="lin f"><button type="button" class="b s m" data-des="${i.id}">Descartar</button><button type="button" class="b m" data-ten="${i.id}">Tentar de novo</button></span></div>`)}</div>`, { aoFechar: limpar }); d.addEventListener('click', async (e) => { const t = e.target.dataset.ten, x = e.target.dataset.des; if (!t && !x) return; try { await api.impressoes({ terminal: term(), tentar: t, desistir: x }); d.close(); setTimeout(verImpressoes, 2500); avisar(t ? 'Enviado de novo.' : 'Descartado.') } catch (y) { avisar(y.message, true) } }) },
   rapida() { acoes.fecharCesta(); if (v.itens.length) try { concluir([{ metodo: 'dinheiro', valorCent: total() }]) } catch (x) { avisar(x.message, true) } },
   pagar() {
-    if (!v.itens.length) return; const pg = []; let met = 'dinheiro'; const falta = () => total() - pg.reduce((t, p) => t + p.valorCent, 0)
+    if (!v.itens.length) return; const pg = v.pg ?? []; v.pg = pg; let met = 'dinheiro'; const falta = () => total() - pg.reduce((t, p) => t + p.valorCent, 0)
     const corpo = () => h`<div class="tot"><span class="mu">${pg.length ? 'Falta' : 'Total'}</span><strong>${R(falta())}</strong></div>${pg.map((p) => h`<div class="kv"><span>${NOME_METODO[p.metodo]}</span><b>${R(p.valorCent)}</b></div>`)}<div class="met">${METODOS.map((m, i) => h`<button type="button" class="b s ${m === met ? 'on' : ''}" data-m="${m}">${NOME_METODO[m]} <kbd>F${i + 1}</kbd></button>`)}</div><label class="campo">${met === 'dinheiro' ? 'Quanto o cliente entregou' : 'Valor nesta forma'}<input name="val" data-casas="2" inputmode="${matchMedia('(pointer:coarse)').matches ? 'none' : 'decimal'}" value="${paraCampo(falta())}"></label>${teclado()}${met === 'dinheiro' ? '' : h`<p class="nota">Confirme só depois de ver a aprovação na maquininha ou no aplicativo do banco. O sistema ainda não consulta a adquirente.</p>`}<button class="b g">${met === 'dinheiro' ? 'Receber' : 'Pagamento aprovado'} <kbd>Enter</kbd></button>`
-    const d = janela('Pagamento', h`<div class="pilha" data-c></div>`, { aoEnviar: ({ val }) => { const c = lerDinheiro(val); if (!c) throw new Error('Digite o valor recebido.'); if (met !== 'dinheiro' && c > falta()) throw new Error('No Pix e no cartão o valor não pode passar do que falta.'); pg.push({ metodo: met, valorCent: c }); if (falta() <= 0) { try { concluir(pg) } catch (x) { pg.pop(); throw x } return } met = 'dinheiro'; des(); return false }, aoFechar: limpar })
+    const d = janela('Pagamento', h`<div class="pilha" data-c></div>`, { aoEnviar: ({ val }) => { const c = lerDinheiro(val); if (!c) throw new Error('Digite o valor recebido.'); if (met !== 'dinheiro' && c > falta()) throw new Error('No Pix e no cartão o valor não pode passar do que falta.'); pg.push({ metodo: met, valorCent: c }); if (falta() <= 0) { try { concluir(pg) } catch (x) { pg.pop(); throw x } return } met = 'dinheiro'; guardar(); des(); return false }, aoFechar: () => { if (v.pg === pg) { delete v.pg; guardar() } limpar() } })
     const des = () => { pinta($('[data-c]', d), corpo()); const i = $('[name=val]', d); i.focus(); i.select() }; des()
     d.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { met = b.dataset.m; des() } }); d.addEventListener('keydown', (e) => { const n = ['F1', 'F2', 'F3', 'F4'].indexOf(e.key); if (n >= 0) { e.preventDefault(); met = METODOS[n]; des() } })
   },
@@ -186,7 +195,7 @@ const acoes = {
   },
   async vendas() {
     let vs; try { vs = await api.consultar('vendas', { sessaoId: sessao.id }) } catch (x) { return avisar(x.message, true) }
-    const d = janela('Vendas deste caixa', h`<div class="rol"><table><thead><tr><th>Venda</th><th>Hora</th><th class="n">Total</th><th></th></tr></thead><tbody>${vs.map((x) => h`<tr><td>${x.numero}</td><td>${hora(x.em)}</td><td class="n">${R(x.totalCent)}${x.devolvidoCent ? h`<div class="ruim pq">devolvido ${R(x.devolvidoCent)}</div>` : ''}</td><td class="n"><button type="button" class="b s m" data-imp="${x.id}">Cupom</button> <button type="button" class="b s m" data-dev="${x.id}">Trocar</button></td></tr>`)}</tbody></table></div>${vs.length ? '' : h`<p class="vazio">Nenhuma venda enviada ainda.</p>`}`, { largo: 1, aoFechar: limpar })
+    const d = janela('Vendas deste caixa', h`${cel() ? vs.map((x) => h`<div class="kv"><span><b>${R(x.totalCent)}</b><div class="mu pq">${x.numero} às ${hora(x.em)}</div>${x.devolvidoCent ? h`<div class="ruim pq">devolvido ${R(x.devolvidoCent)}</div>` : ''}</span><button type="button" class="b s m" data-imp="${x.id}">Cupom</button><button type="button" class="b s m" data-dev="${x.id}">Trocar</button></div>`) : h`<div class="rol"><table><thead><tr><th>Venda</th><th>Hora</th><th class="n">Total</th><th></th></tr></thead><tbody>${vs.map((x) => h`<tr><td>${x.numero}</td><td>${hora(x.em)}</td><td class="n">${R(x.totalCent)}${x.devolvidoCent ? h`<div class="ruim pq">devolvido ${R(x.devolvidoCent)}</div>` : ''}</td><td class="n"><button type="button" class="b s m" data-imp="${x.id}">Cupom</button> <button type="button" class="b s m" data-dev="${x.id}">Trocar</button></td></tr>`)}</tbody></table></div>`}${vs.length ? '' : h`<p class="vazio">Nenhuma venda enviada ainda.</p>`}`, { largo: 1, aoFechar: limpar })
     d.addEventListener('click', (e) => { const i = e.target.closest('[data-imp]'), t = e.target.closest('[data-dev]'); if (i) cupom(vs.find((x) => x.id === i.dataset.imp), true); if (t) { d.close(); devolver(vs.find((x) => x.id === t.dataset.dev)) } })
   },
   fila() {
@@ -208,7 +217,7 @@ function devolver(x) {
 function fechar() {
   if (v.itens.length) return avisar('Termine ou desista da venda aberta antes de fechar.', true)
   const NOTAS = [20000, 10000, 5000, 2000, 1000, 500, 200], cego = base.config.fechamentoCego
-  const d = janela('Fechar o caixa', h`<p class="mu">Conte e preencha o que existe de verdade${cego ? '. A diferença aparece só para o gerente' : ''}.</p><details><summary>Contar por cédula</summary><div class="g2" style="margin-top:10px">${NOTAS.map((n) => h`<label class="campo">${R(n)}<input data-n="${n}" inputmode="numeric" placeholder="0"></label>`)}<label class="campo">Moedas em R$<input data-moeda inputmode="decimal" placeholder="0,00"></label></div></details><div class="g2">${METODOS.map((m) => campo({ dinheiro: 'Dinheiro na gaveta', pix: 'Pix (relatório)', debito: 'Débito (maquininha)', credito: 'Crédito (maquininha)' }[m], m, '', { num: 1, dica: '0,00' }))}</div>${campo('Observação', 'obs')}<div class="lin f"><button class="b">Fechar caixa</button></div>`, { aoEnviar: async (c, d) => {
+  const d = janela('Fechar o caixa', h`<p class="mu">Conte e preencha o que existe de verdade${cego ? '. A diferença aparece só para o gerente' : ''}.</p><details><summary>Contar por cédula</summary><div class="g2" style="margin-top:10px">${NOTAS.map((n) => h`<label class="campo">${R(n)}<input data-n="${n}" inputmode="numeric" placeholder="0"></label>`)}<label class="campo">Moedas em R$<input data-moeda inputmode="decimal" placeholder="0,00"></label></div></details><div class="g2">${METODOS.map((m) => campo({ dinheiro: 'Dinheiro na gaveta', pix: 'Pix (relatório)', debito: 'Débito (maquininha)', credito: 'Crédito (maquininha)' }[m], m, '', { num: 1, dica: '0,00' }))}</div>${campo('Observação', 'obs')}<div class="lin f"><button class="b">Fechar caixa</button></div>`, { rasc: { abrir: { hash: 'caixa', a: 'fechar', d: { id: sessao.id } } }, aoEnviar: async (c, d) => {
     const contado = {}; for (const m of METODOS) contado[m] = obriga(c[m] === '' ? null : lerDinheiro(c[m]), `Preencha ${NOME_METODO[m]}. Se não teve, digite 0.`)
     await fila.processar(); if (fila.aguardando.length) throw new Error('Há vendas esperando envio. Religue o servidor e feche depois.')
     const dados = { sessaoId: sessao.id, contado, obs: c.obs.trim() }, meu = base.config.pinCaixa ? await confirmarPin(api, 'caixa.fechar', 'Confirme quem está fechando', `${api.eu.nome}, digite o seu PIN para fechar o ${term()}.`) : undefined

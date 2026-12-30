@@ -1,0 +1,149 @@
+// Abre TODAS as telas e janelas, em vários tamanhos, e acusa qualquer coisa fora do padrão.
+//   node testes/telas/conferir.js            → confere e, se tudo passar, libera a publicação (testes/telas/aprovado.json)
+//   node testes/telas/conferir.js --fotos X  → também guarda as imagens na pasta X
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { criarServidor } from '../../servidor.js'
+import { semear } from '../../ferramentas/semente.js'
+import { conferir } from './regras.js'
+import { impressao, carimbar } from '../../ferramentas/trava.js'
+const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT ?? process.cwd(), 'x.js'))('playwright')
+const arg = (a) => { const i = process.argv.indexOf(a); return i > 0 ? process.argv[i + 1] : null }, FOTOS = arg('--fotos'), SO = arg('--so'); if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true })
+carimbar(); const antes = impressao(), achados = new Map(); let vistas = 0
+
+function loja(cheia, comeco) {
+  const s = criarServidor({ arquivo: ':memory:', demonstracao: true }), t = new Date().toISOString(); let n = 0
+  const faz = (tipo, dados) => s.processar({ id: 'conferencia-' + String(++n).padStart(4, '0'), tipo, em: t, por: 'u-adm', dados })
+  if (cheia) {
+    for (const c of semear().cmds) s.processar(c)
+    // nomes compridos e valores grandes: é onde as telas costumam quebrar
+    faz('produto.salvar', { id: 'longo', nome: 'Cheiro-verde orgânico selecionado da serra (maço grande)', categoria: 'Temperos e ervas', unidade: 'un', precoCent: 129990, embalagens: [{ nome: 'engradado', qtd: 12000 }] })
+    faz('produto.salvar', { id: 'abobora', nome: 'Abóbora japonesa', categoria: 'Legumes', unidade: 'kg', precoCent: 499 })
+    faz('produto.salvar', { id: 'cortada', nome: 'Abóbora japonesa cortada em cubos (bandeja)', categoria: 'Processados', unidade: 'kg', precoCent: 1590, validadeDias: 3 })
+    faz('fornecedor.salvar', { id: 'fl', nome: 'Distribuidora de Hortifrutigranjeiros Exemplo do Rio de Janeiro', cnpj: '11222333000181', telefone: '21999990000' })
+    faz('compra.receber', { fornecedorId: 'fl', local: 'deposito', itens: [{ produtoId: 'abobora', qtd: 90000, custoCent: 21000 }] })
+    faz('ficha.salvar', { produtoId: 'cortada', insumos: [{ produtoId: 'abobora', qtd: 1000 }], rende: 750, extraCent: 50 })
+    faz('producao.registrar', { produtoId: 'cortada', de: 'deposito', para: 'loja', qtd: 7500, insumos: [{ produtoId: 'abobora', qtd: 10000 }], extraCent: 500 })
+    faz('config.salvar', { empresa: { razao: 'Bom Mix Comércio de Hortifrutigranjeiros Exemplo Ltda', cnpj: '11222333000181', endereco: 'Estrada Exemplo, 1000, Paciência, Rio de Janeiro, RJ, 23000-000' } })
+    faz('usuario.salvar', { id: 'u-longo', codigo: '004', nome: 'Maria Aparecida dos Santos Nascimento', papel: 'operador', terminais: ['Caixa 1', 'Caixa 2', 'Caixa 3'] })
+    faz('calendario.salvar', { dia: '2030-01-20', nome: 'São Sebastião, padroeiro da cidade', tipo: 'feriado', fatorPct: 60 })
+  } else faz('usuario.salvar', { id: 'u-adm', codigo: '001', nome: 'Administração', papel: 'admin' })
+  if (comeco) { faz('produto.salvar', { id: 'p1', nome: 'Abacaxi Massa Amarela', categoria: 'Frutas', unidade: 'un', precoCent: 1498, embalagens: [{ nome: 'un', qtd: 12000 }] }); faz('fornecedor.salvar', { id: 'f1', nome: 'Fornecedor exemplo' }) } // loja começando: aparecem todos os botões de ajuda
+  for (const u of Object.keys(s.estado().usuarios)) s.gravarPin(u, '123456')
+  return s
+}
+const agora = new Date().toISOString(), SEG = { online: true, https: true, mfa: true, aparelhos: [{ id: 'a', nome: 'Caixa 10', situacao: 'autorizado', visto: agora, este: true }, { id: 'b', nome: 'Caixa 11', situacao: 'bloqueado', visto: agora }], acessos: [{ id: 'u', nome: 'Maria Aparecida dos Santos Nascimento', n: 2 }], trilha: ['entrou', 'codigo_computador', 'segunda_etapa_errada'].map((tipo) => ({ em: agora, tipo, usuario: 'Maria Aparecida dos Santos Nascimento', aparelho: 'Computador da loja', detalhe: 'venda.registrar para Maria Aparecida: desconto acima do limite' })), computadores: [{ id: 'c', nome: 'Computador da loja', ativo: true, visto: agora, faltam: 0 }, { id: 'd', nome: 'Computador da loja', ativo: false, visto: agora }] }
+const VINC = { endereco: 'https://exemplo.invalid', ultima: agora, pendentes: 3, recusados: 1, desligado: false, erro: 'Sem internet' }
+const FALSO = { online: { 'seguranca': SEG, 'computador': { codigo: '12345678', minutos: 15 } }, vinculado: { 'sincronia': VINC }, normal: {} }
+
+const TAM = { celular: [[320, 568], [375, 667], [393, 852], [430, 932]], tablet: [[768, 1024]], computador: [[1024, 768], [1366, 768], [1920, 1080]] }
+const nav = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+async function aba(url, tipo, modo, papel = '001') {
+  const cx = await nav.newContext({ viewport: { width: TAM[tipo][0][0], height: TAM[tipo][0][1] }, hasTouch: tipo !== 'computador', isMobile: tipo !== 'computador', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', serviceWorkers: 'block' }), p = await cx.newPage(); p.setDefaultTimeout(6000)
+  p.erros = []; p.on('pageerror', (e) => p.erros.push(e.message)); p.modo = modo; p.tipo = tipo
+  await p.route('**/api/**', async (r) => { const n = new URL(r.request().url()).pathname.slice(5); if (p.falso?.[n]) return r.fulfill({ json: p.falso[n] }); if (FALSO[modo][n]) return r.fulfill({ json: FALSO[modo][n] })
+    if (n === 'situacao') { const j = await (await r.fetch()).json(); return r.fulfill({ json: { ...j, demonstracao: false, ...(modo === 'online' && { online: true }), ...(modo === 'vinculado' && { vinculado: VINC }), ...p.situacao } }) } return r.continue() })
+  if (papel) { const j = await (await fetch(url + '/api/entrar', { method: 'POST', headers: { 'x-aparelho': 'T'.repeat(48) }, body: JSON.stringify({ codigo: papel, pin: '123456' }) })).json()
+    await p.addInitScript(([t, eu]) => { if (sessionStorage['bommix.saiu']) return; localStorage['bommix.aparelho'] = 'T'.repeat(48); localStorage['bommix.terminal'] = 'Caixa 1'; localStorage['bommix.balanca'] = JSON.stringify({ modelo: 'toledo_prix3fit', baud: 9600, simulador: true }); sessionStorage['bommix.token'] = t; sessionStorage['bommix.eu'] = JSON.stringify(eu) }, [j.token, j.eu]) }
+  return p
+}
+async function olhar(p, nome) {
+  await p.waitForTimeout(60)
+  for (const [w, h] of TAM[p.tipo]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(25); vistas++
+    for (const f of await p.evaluate(conferir)) { const k = f; achados.has(k) || achados.set(k, new Set()); achados.get(k).add(`${nome} @${w}`) }
+    if (FOTOS && (w === 393 || w === 768 || w === 1366 || w === 320)) await p.screenshot({ path: path.join(FOTOS, `${nome.replace(/[^\w-]+/g, '_')}-${w}.png`) })
+  }
+  await p.setViewportSize({ width: TAM[p.tipo][0][0], height: TAM[p.tipo][0][1] })
+  for (const e of p.erros.splice(0)) achados.set('erro na tela: ' + e, new Set([nome]))
+}
+const fecha = (p) => p.evaluate(() => { for (const d of document.querySelectorAll('dialog')) d.close(); for (const a of document.querySelectorAll('.aviso')) a.remove() })
+const ir = async (p, url, r) => { await p.goto(`${url}/?${Math.random()}#${r}`); await p.waitForFunction(() => document.querySelector('#app')?.innerText.trim() && !/Carregando|Abrindo/.test(document.querySelector('#app').innerText)); await p.waitForTimeout(80) }
+
+async function gestao(url, tipo, modo, rotulo) {
+  const p = await aba(url, tipo, modo); await p.addInitScript(() => localStorage.removeItem('bommix.rascunhos')); await ir(p, url, 'inicio'); const pags = await p.evaluate(() => import('/retaguarda.js').then((m) => m.PAGINAS()))
+  for (const pg of [...new Set([...pags, 'produtos', 'fornecedores', 'usuarios', 'calendario'])].filter((x) => x !== 'cadastros' && (!SO || SO === x))) {
+    await ir(p, url, pg); const N = `${rotulo} ${tipo} ${pg}`; if (await p.$('dialog[open]')) throw new Error(N + ': janela aberta sem ninguém pedir'); await olhar(p, N)
+    const abas = await p.$$eval('.cp [data-aba]', (l) => l.map((b) => b.dataset.aba)), estados = abas.length ? [...new Set(abas)] : ['']
+    for (const a of estados) {
+      if (a) { await ir(p, url, pg); await p.click(`.cp [data-aba="${a}"]`).catch(() => {}); await p.waitForTimeout(120); await olhar(p, `${N} [${a}]`) }
+      const volta = async () => { await ir(p, url, pg); if (a) { await p.click(`.cp [data-aba="${a}"]`).catch(() => {}); await p.waitForTimeout(100) } }
+      const acs = [...new Set(await p.$$eval('.cp [data-a]:not(:disabled)', (l) => l.filter((b) => b.checkVisibility()).map((b) => b.dataset.a + (b.dataset.d ? `"][data-d="${b.dataset.d}` : ''))))].filter((x) => !['copia', 'rm', 'semlogo', 'oficial', 'padrao', 'ins', 'det', 'con'].includes(x))
+      for (const ac of acs) {
+        await p.locator(`.cp [data-a="${ac}"]:not(:disabled)`).first().click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(140)
+        if (await p.$('dialog[open]')) { await olhar(p, `${N}${a ? ` [${a}]` : ''} › ${ac.replace(/".*"/, ' ')}`)
+          // toca em salvar vazio: a mensagem de erro também precisa caber
+          await p.locator('dialog[open] .lin.f .b').last().click({ timeout: 800 }).catch(() => {}); await p.waitForTimeout(90); if (await p.$('dialog[open]')) await olhar(p, `${N} › ${ac.split('"')[0]} › enviar`); await fecha(p) }
+        if ((await p.evaluate(() => location.hash.slice(1))) !== pg || !(await p.$('.cp'))) await volta(); else await volta()
+      }
+    }
+  }
+  await p.context().close()
+}
+async function caixa(url, tipo) {
+  const p = await aba(url, tipo, 'normal', '003'), N = `caixa ${tipo}`, cel = tipo !== 'computador'; await ir(p, url, 'caixa')
+  if (await p.$('[name=fundo]')) { await olhar(p, N + ' abrir'); await p.click('.b.g'); await p.waitForTimeout(200); await olhar(p, N + ' PIN'); await p.keyboard.type('123456'); await p.waitForTimeout(500) }
+  await p.waitForSelector('#cod'); await olhar(p, N)
+  await p.fill('#cod', 'a'); await p.waitForTimeout(150); await olhar(p, N + ' busca'); await p.fill('#cod', '')
+  const prod = async (n) => { await p.locator('.rap [data-a=prod]').nth(n).click(); await p.waitForTimeout(200) }
+  await prod(0); await olhar(p, N + ' balança'); await p.click('[data-g="1250"]').catch(() => {}); await p.waitForTimeout(700); await fecha(p)
+  for (const x of ['Alface', 'Cheiro-verde orgânico', 'Ovos']) { await p.fill('#cod', x); await p.keyboard.press('Enter'); await p.waitForTimeout(250); if (await p.$('dialog[open]')) { await olhar(p, `${N} › produto ${x}`); await p.locator('dialog[open] .b').last().click().catch(() => {}); await p.waitForTimeout(150); await fecha(p) } }
+  await olhar(p, N + ' com itens'); const cesta = async () => { if (cel && !(await p.$('.folha.on'))) { await p.click('.barra'); await p.waitForTimeout(350) } }; await cesta(); await olhar(p, N + ' cesta')
+  for (const a of ['desconto', 'preco', 'tirar', 'cancelar', 'vendas', 'caixa', 'fila', 'peso', 'pagar']) {
+    await fecha(p); if (['desconto', 'preco', 'tirar', 'cancelar', 'pagar'].includes(a)) await cesta(); else if (cel) { await p.evaluate(() => document.querySelector('.folha')?.classList.remove('on')); await p.waitForTimeout(250) }
+    const b = p.locator(`[data-a="${a}"]:visible`).first(); if (!(await b.count())) continue; await b.click({ timeout: 1500 }).catch(() => {}); await p.waitForTimeout(250); if (!(await p.$('dialog[open]'))) continue; await olhar(p, `${N} › ${a}`)
+    if (a === 'caixa') for (const x of ['suprimento', 'sangria', 'repor', 'fechar']) { await p.click(`[data-x=${x}]`).catch(() => {}); await p.waitForTimeout(250); await olhar(p, `${N} › ${x}`); await fecha(p); await p.locator('[data-a=caixa]:visible').first().click(); await p.waitForTimeout(150) }
+    if (a === 'vendas') { for (const x of ['[data-imp]', '[data-dev]']) if (await p.$('dialog[open] ' + x)) { await p.locator('dialog[open] ' + x).first().click(); await p.waitForTimeout(250); await olhar(p, `${N} › ${x}`); await fecha(p); await p.locator('[data-a=vendas]:visible').first().click(); await p.waitForTimeout(250) } }
+  }
+  await fecha(p); await cesta(); await p.locator('[data-a=pagar]:visible').first().click(); await p.waitForTimeout(250); await p.locator('dialog[open] .met .b').nth(1).click().catch(() => {}); await p.waitForTimeout(200); await olhar(p, N + ' › pagar Pix')
+  await fecha(p); await cesta(); await p.locator('[data-a=rapida]:visible').first().click(); await p.waitForTimeout(700); await olhar(p, N + ' › venda pronta')
+  await p.context().close()
+}
+async function entrada(url, tipo) {
+  const N = `entrada ${tipo}`, p = await aba(url, tipo, 'online', null); await ir(p, url, ''); await olhar(p, N)
+  p.falso = { entrar: { mfa: 'codigo', desafio: 'x', confiar: true } }; await p.fill('[name=codigo]', '001'); await p.fill('[name=pin]', '123456'); await p.click('.b.g'); await p.waitForSelector('[name=c]'); await olhar(p, N + ' segunda etapa'); await p.context().close()
+  const c = await aba(url, tipo, 'online', null); c.situacao = { instalar: true }; c.falso = { instalar: { mfa: 'cadastrar', desafio: 'x', confiar: true, chave: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', link: 'otpauth://x' }, mfa: { token: 'x', eu: { id: 'u-adm', nome: 'Dona', papel: 'admin', codigo: '001' }, reservas: Array(8).fill('ABCDE-23456') } }; await ir(c, url, ''); await olhar(c, N + ' primeiro acesso'); await c.fill('[name=pin]', '482915'); await c.click('.b.g'); await c.waitForSelector('.chave'); await olhar(c, N + ' cadastrar segunda etapa'); await c.context().close()
+  const l = await aba(url, tipo, 'normal', null); l.situacao = { instalar: true }; await ir(l, url, ''); await olhar(l, N + ' computador novo'); if (await l.$('[data-ligar]')) { await l.click('[data-ligar]'); await olhar(l, N + ' ligar') } await l.context().close()
+  if (tipo !== 'computador') { const t = await aba(url, tipo, 'online', null); await t.addInitScript(() => { localStorage['bommix.ultimo'] = '001'; localStorage['bommix.nome'] = 'Maximiliano Bartolomeu' }); await ir(t, url, ''); await olhar(t, N + ' PIN'); await t.context().close() }
+}
+/** queda, sessão vencida e atualização: nada do que a pessoa fazia pode se perder */
+async function continuar(url, tipo) {
+  const p = await aba(url, tipo, 'online'), N = `continuar ${tipo}`, ok = (c, m) => { if (!c) throw new Error(`${N}: ${m}`) }, val = (n) => p.inputValue(`dialog[open] [name=${n}]`), espera = (s) => p.waitForSelector(s), some = async (s) => ok(!(await p.waitForSelector(s, { timeout: 700 }).catch(() => null)), 'não devia aparecer ' + s)
+  const nome = 'Quiabo teste ' + tipo; await ir(p, url, 'produtos'); await p.click('.cp .cab [data-a=ed]'); await p.locator('dialog [name=nome]').pressSequentially(nome); await p.locator('dialog [name=preco]').pressSequentially('8,90'); await p.selectOption('dialog [name=unidade]', 'un'); await p.uncheck('dialog [name=ativo]'); await p.waitForTimeout(60)
+  await ir(p, url, 'inicio'); await espera('dialog[open]'); await olhar(p, N + ' › pela metade'); await p.click('dialog [data-n="0"]'); await espera('dialog [name=nome]'); await p.waitForTimeout(200); await fechaAvisos(p)
+  ok((await val('nome')) === nome && (await val('preco')) === '8,90' && (await val('unidade')) === 'un' && !(await p.isChecked('dialog [name=ativo]')), 'produto não voltou igual'); await p.locator('dialog .lin.f .b').click(); await p.waitForTimeout(400); ok(!(await p.$('dialog[open]')), 'não salvou'); await ir(p, url, 'inicio'); await some('dialog[open]')
+  // abrir, não digitar nada e tentar salvar: não vira pendência
+  await ir(p, url, 'perdas'); await p.click('[data-a=perda]'); await p.locator('dialog .lin.f .b').click(); await p.waitForTimeout(80); await ir(p, url, 'inicio'); await some('dialog[open]')
+  // compra com itens
+  await ir(p, url, 'compras'); await p.click('[data-a=receber]'); await p.click('dialog [data-mais]'); await p.selectOption('dialog [data-l="1"] [data-k=produtoId]', 'abobora'); await p.locator('dialog [data-l="1"] [data-k=q]').fill('12,500'); await p.locator('dialog [data-l="1"] [data-k=custo]').fill('45,00'); await p.locator('dialog [name=frete]').fill('7,00'); await p.waitForTimeout(60)
+  await ir(p, url, 'inicio'); await p.click('dialog [data-n="0"]'); await espera('dialog [data-l="1"]'); await p.waitForTimeout(200); ok((await p.inputValue('dialog [data-l="1"] [data-k=q]')) === '12,500' && (await p.inputValue('dialog [data-l="1"] [data-k=produtoId]')) === 'abobora' && (await val('frete')) === '7,00' && /52,00/.test(await p.innerText('dialog [data-t]')), 'itens da compra não voltaram')
+  // fechou no X: não insiste, mas oferece ao abrir de novo
+  await p.click('dialog [data-fecha]'); await ir(p, url, 'inicio'); await some('dialog[open]'); await ir(p, url, 'compras'); await p.click('[data-a=receber]'); await espera('dialog .rasc'); await olhar(p, N + ' › continuar na janela'); await p.click('dialog [data-larga]'); await fecha(p); await p.click('[data-a=receber]'); await p.waitForTimeout(150); ok(!(await p.$('dialog .rasc')), 'descartar não apagou'); await fecha(p)
+  // novo processado, com ingrediente
+  await ir(p, url, 'producao'); await p.click('[data-a=nova]'); await p.locator('dialog [name=nome]').fill('Mix teste'); await p.selectOption('dialog [data-n="0"] [data-k=produtoId]', 'abobora'); await p.locator('dialog [data-n="0"] [data-k=q]').fill('1,200'); await p.waitForTimeout(60); await ir(p, url, 'inicio'); await p.click('dialog [data-n="0"]'); await espera('dialog [name=nome]'); await p.waitForTimeout(200); ok((await val('nome')) === 'Mix teste' && (await p.inputValue('dialog .ins [data-k=q]')) === '1,200', 'receita não voltou'); await p.click('dialog [data-fecha]')
+  // página com formulário; PIN nunca fica guardado
+  await ir(p, url, 'regras'); await p.locator('[name=tetoItemPct]').fill('33'); await p.waitForTimeout(60); await ir(p, url, 'regras'); if (await p.$('dialog[open]')) await p.locator('dialog .lin.f .b').last().click(); await espera('.rasc'); await olhar(p, N + ' › página'); await p.locator('.rasc .b').first().click(); ok((await p.inputValue('[name=tetoItemPct]')) === '33', 'regra não voltou')
+  await ir(p, url, 'usuarios'); if (await p.$('dialog[open]')) await p.locator('dialog [data-larga]').click(); await p.click('.cp .cab [data-a=ed]'); await p.locator('dialog [name=nome]').fill('Fulana'); await p.locator('dialog [name=pin]').fill('739154'); await p.waitForTimeout(60); ok(!/739154/.test(await p.evaluate(() => JSON.stringify(localStorage))) && /Fulana/.test(await p.evaluate(() => JSON.stringify(localStorage))), 'PIN guardado ou nome perdido'); await fecha(p); await p.evaluate(() => localStorage.removeItem('bommix.rascunhos'))
+  // atualização pelo botão
+  await ir(p, url, 'inicio'); await some('.novo'); await p.route('**/versao.json*', (r) => r.fulfill({ json: { versao: '9.9.9', conjunto: 'outro' } })); await ir(p, url, 'produtos'); await espera('.novo'); await olhar(p, N + ' › atualização'); await p.click('.novo [data-depois]'); await some('.novo')
+  await ir(p, url, 'produtos'); await espera('.novo'); await p.unroute('**/versao.json*'); await p.click('.novo [data-ja]'); await espera('.trocando'); await olhar(p, N + ' › atualizando'); await p.waitForSelector('.aviso:has-text("atualizado")'); await p.context().close()
+  // venda aberta
+  const c = await aba(url, tipo, 'normal', '003'); await ir(c, url, 'caixa'); if (await c.$('[name=fundo]')) { await c.click('.b.g'); await c.waitForTimeout(200); await c.keyboard.type('123456') } await c.waitForSelector('#cod'); if (await c.$('dialog[open]')) await c.locator('dialog .lin.f .b').last().click()
+  if (!(await c.$('.its .it b'))) { await c.fill('#cod', 'Alface'); await c.keyboard.press('Enter'); await c.waitForTimeout(200) } const n = await c.evaluate(() => JSON.parse(localStorage['bommix.rascunho']).itens.length); ok(n > 0, 'sem venda para testar')
+  await ir(c, url, 'caixa'); await c.waitForSelector('dialog:has-text("Continuar a venda")'); await olhar(c, N + ' › venda aberta'); await c.locator('dialog .lin.f .b').last().click(); await c.waitForTimeout(150); ok((await c.evaluate(() => JSON.parse(localStorage['bommix.rascunho']).itens.length)) === n, 'venda perdeu item')
+  await c.route('**/versao.json*', (r) => r.fulfill({ json: { versao: '9.9.9', conjunto: 'outro' } })); await c.evaluate(() => dispatchEvent(new Event('focus'))); await c.waitForSelector('.novo'); await olhar(c, N + ' › atualização na venda'); await c.unroute('**/versao.json*'); await c.click('.novo [data-ja]'); await c.waitForSelector('.trocando'); await c.waitForSelector('.trocando', { state: 'detached' }); await c.waitForSelector('#cod'); await c.waitForTimeout(400); ok(!(await c.$('dialog[open]')) && (await c.evaluate(() => JSON.parse(localStorage['bommix.rascunho']).itens.length)) === n, 'venda não voltou depois de atualizar')
+  if (p.erros.length || c.erros.length) throw new Error([...p.erros, ...c.erros].join()); await c.context().close()
+}
+const fechaAvisos = (p) => p.evaluate(() => { for (const a of document.querySelectorAll('.aviso')) a.remove() })
+const lojas = [loja(true), loja(false), loja(false, true)]; for (const s of lojas) await new Promise((r) => s.servidor.listen(0, '127.0.0.1', r)); const [cheia, vazia, comeco] = lojas.map((s) => 'http://localhost:' + s.servidor.address().port)
+const erros = [], tarefa = async (f) => { try { await f() } catch (x) { erros.push(x.message.split('\n').slice(0, 3).join(' ') + (x.stack.match(/conferir\.js:\d+/g)?.slice(0, 3).join(' ') ?? '')) } }
+await Promise.all(Object.keys(TAM).flatMap((t) => [() => gestao(cheia, t, 'online', 'gestão'), ...(SO ? [] : [() => gestao(vazia, t, 'online', 'vazia'), () => gestao(comeco, t, 'online', 'começo'), () => entrada(cheia, t), ...(t === 'tablet' ? [] : [() => gestao(cheia, t, 'vinculado', 'loja')])])].map(tarefa)))
+if (!SO || SO === 'continuar') for (const t of ['celular', 'computador']) await tarefa(() => continuar(cheia, t))
+if (!SO) for (const t of Object.keys(TAM)) await tarefa(() => caixa(cheia, t)) // o caixa é um só: um de cada vez
+await nav.close(); for (const s of lojas) await s.fechar()
+const l = [...achados].sort((a, b) => a[0].localeCompare(b[0])); for (const [k, v] of l) console.log(`✗ ${k}\n    ${[...v].slice(0, 3).join(' | ')}${v.size > 3 ? ` | +${v.size - 3}` : ''}`); for (const e of erros) console.log('✗ não terminou:', e)
+console.log(`\n${vistas} telas conferidas · ${l.length} defeito(s)${erros.length ? ` · ${erros.length} parte(s) sem conferir` : ''}`)
+const bom = !l.length && !erros.length
+if (bom && !SO && antes === impressao()) { fs.writeFileSync('testes/telas/aprovado.json', JSON.stringify({ telas: antes, conferidas: vistas, em: new Date().toISOString() }, null, 2) + '\n'); console.log('Publicação liberada.') }
+process.exit(bom ? 0 : 1)
