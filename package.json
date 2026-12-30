@@ -1,0 +1,1 @@
+{"name":"bom-mix-hortifruti","version":"0.6.0","private":true,"type":"module","engines":{"node":">=22.13"},"scripts":{"start":"node servidor.js","demo":"node servidor.js --demonstracao","test":"node --test --test-force-exit"}}

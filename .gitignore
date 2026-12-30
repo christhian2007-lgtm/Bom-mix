@@ -1,0 +1,9 @@
+dados/
+guardados/
+node_modules/
+*.db
+*.db-*
+*.log
+.env*
+.dev.vars
+.wrangler/

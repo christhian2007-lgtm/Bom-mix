@@ -1,0 +1,11 @@
+// Bom Mix · publicação gratuita na Cloudflare. Nenhum valor aqui é secreto. Não precisa de comando de build.
+{
+  "name": "bom-mix",
+  "main": "./cf/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "SERVIDOR": "https://xlnnaidsauogpioxaurd.supabase.co" },
+  "ratelimits": [{ "name": "ENTRADA", "namespace_id": "88101", "simple": { "limit": 20, "period": 60 } }],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/imagem/*"] }
+}
