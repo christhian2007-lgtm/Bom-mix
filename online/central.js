@@ -2,9 +2,7 @@
 // Roda na função "api" do Supabase e também nos testes: só depende de rpc(nome, argumentos).
 import { randomBytes, randomUUID, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 import { Buffer } from 'node:buffer'
-import { novoEstado, executar, conferirChegada, Erro, DA_LOJA } from '../public/nucleo/motor.js'
-import { consultar } from '../public/nucleo/consultas.js'
-import { logoValida } from '../public/nucleo/documentos.js'
+import { novoEstado, executar, conferirChegada, Erro, DA_LOJA, consultar, logoValida } from './nucleo.js'
 import { sha, novaChave, conferirTotp, novosReservas, limparJpeg } from '../seguranca.js'
 
 const DO_CAIXA = new Set(['caixa.abrir', 'caixa.movimentar', 'caixa.retirado', 'caixa.fechar', 'venda.registrar'])
