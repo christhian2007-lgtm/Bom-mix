@@ -6,6 +6,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { criarServidor } from '../../servidor.js'
 import { semear } from '../../ferramentas/semente.js'
+import { diaDe, somaDias } from '../../public/nucleo/motor.js'
 import { conferir } from './regras.js'
 import { impressao, carimbar } from '../../ferramentas/trava.js'
 const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT ?? process.cwd(), 'x.js'))('playwright')
@@ -27,6 +28,15 @@ function loja(cheia, comeco) {
     faz('producao.registrar', { produtoId: 'cortada', de: 'deposito', para: 'loja', qtd: 7500, insumos: [{ produtoId: 'abobora', qtd: 10000 }], extraCent: 500 })
     faz('config.salvar', { empresa: { razao: 'Mega Comércio de Hortifrutigranjeiros Exemplo Ltda', cnpj: '11222333000181', endereco: 'Estrada Exemplo, 1000, Paciência, Rio de Janeiro, RJ, 23000-000' } })
     faz('usuario.salvar', { id: 'u-longo', codigo: '004', nome: 'Maria Aparecida dos Santos Nascimento', papel: 'operador', terminais: ['Caixa 1', 'Caixa 2', 'Caixa 3'] })
+    const dia = (n) => somaDias(diaDe(t), n)
+    faz('config.salvar', { taxas: { pix: { taxa: 0, dias: 0 }, debito: { taxa: 137, dias: 1 }, credito: { taxa: 315, dias: 30 } }, metaDiaCent: 250000 })
+    faz('conta.salvar', { id: 'cta1', tipo: 'pagar', descricao: 'Aluguel da loja da Estrada Santa Eugênia e do depósito dos fundos', categoria: 'Aluguel', valorCent: 1250000, vence: dia(0), como: 'repete', vezes: 6 })
+    faz('conta.salvar', { id: 'cta2', tipo: 'pagar', descricao: 'Energia', categoria: 'Energia', valorCent: 87345, vence: dia(-3), fornecedorId: 'fl' })
+    faz('conta.salvar', { id: 'cta3', tipo: 'pagar', descricao: 'Freezer vertical', categoria: 'Equipamento e obra', valorCent: 489900, vence: dia(5), como: 'parcela', vezes: 10 })
+    faz('conta.salvar', { id: 'cta4', tipo: 'receber', descricao: 'Trailer da praça, compra da semana', valorCent: 32000, vence: dia(2) })
+    faz('conta.salvar', { id: 'cta5', tipo: 'pagar', descricao: 'Internet', categoria: 'Internet e telefone', valorCent: 11990, vence: dia(-5) }); faz('conta.baixar', { contaId: 'cta5', forma: 'pix' })
+    for (const [l, v] of [['Super Compras da Estrada Santa Eugênia', 459], ['Feira de domingo', 549]]) faz('concorrente.anotar', { produtoId: 'abobora', loja: l, precoCent: v })
+    faz('concorrente.anotar', { produtoId: 'longo', loja: 'Super Compras da Estrada Santa Eugênia', precoCent: 139990 })
     faz('calendario.salvar', { dia: '2030-01-20', nome: 'São Sebastião, padroeiro da cidade', tipo: 'feriado', fatorPct: 60 })
   } else faz('usuario.salvar', { id: 'u-adm', codigo: '001', nome: 'Administração', papel: 'admin' })
   if (comeco) { faz('produto.salvar', { id: 'p1', nome: 'Abacaxi Massa Amarela', categoria: 'Frutas', unidade: 'un', precoCent: 1498, embalagens: [{ nome: 'un', qtd: 12000 }] }); faz('fornecedor.salvar', { id: 'f1', nome: 'Fornecedor exemplo' }) } // loja começando: aparecem todos os botões de ajuda
@@ -80,6 +90,20 @@ async function gestao(url, tipo, modo, rotulo) {
     }
   }
   await p.context().close()
+}
+/** busca geral e TV de preços ficam fora do miolo da página: conferência própria */
+async function geral(url, tipo) {
+  const N = `geral ${tipo}`, p = await aba(url, tipo, 'online'), ok = (c, m) => { if (!c) throw new Error(`${N}: ${m}`) }; await ir(p, url, 'produtos')
+  await p.locator('[data-busca]:visible').first().click(); await p.waitForSelector('dialog .acha [data-k]'); await olhar(p, N + ' › busca'); await p.fill('dialog [name=q]', 'cheiro'); await p.waitForSelector('dialog .acha .arte'); await olhar(p, N + ' › busca produto')
+  await p.fill('dialog [name=q]', 'zzzz'); await olhar(p, N + ' › busca vazia'); await p.fill('dialog [name=q]', 'resultado'); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.hash === '#resultado'); ok(!(await p.$('dialog[open]')), 'busca não fechou')
+  // conta de ponta a ponta: lançar todo mês, pagar com valor diferente, desfazer e tirar a série
+  const nome = 'Contador ' + tipo, tem = () => p.locator(`.lct:has-text("${nome}")`).count(), salva = async () => { await p.locator('dialog[open] .lin.f .b').last().click(); await p.waitForFunction(() => !document.querySelector('dialog[open]')); await p.waitForTimeout(250); await fechaAvisos(p) }
+  await ir(p, url, 'contas'); await p.click('.cab [data-a=nova]'); await p.fill('dialog [name=descricao]', nome); await p.fill('dialog [name=valor]', '1.234,56'); await p.selectOption('dialog [name=categoria]', 'Contador'); await p.selectOption('dialog [name=como]', 'repete'); await p.fill('dialog [name=vezes]', '3'); ok(/3 contas de R\$\s1\.234,56/.test(await p.innerText('dialog [data-res]')), 'resumo da série'); await olhar(p, N + ' › conta preenchida'); await salva(); ok((await tem()) === 3, 'não lançou as 3 contas')
+  await p.locator(`.lct:has-text("${nome}") [data-a=pagar]`).first().click(); await p.fill('dialog [name=valor]', '1.300,00'); await salva(); ok((await tem()) === 2, 'não pagou'); await p.click('[data-aba="ct:feitas"]'); await p.waitForTimeout(200); ok(/1\.300,00/.test(await p.innerText(`.kv:has-text("${nome}")`)), 'valor pago errado')
+  await p.locator(`.kv:has-text("${nome}") [data-a=est]`).click(); await salva(); await p.click('[data-aba="ct:pagar"]'); await p.waitForTimeout(200); ok((await tem()) === 3, 'não desfez'); await p.locator(`.lct:has-text("${nome}") [data-a=edc]`).first().click(); await p.click('dialog [data-tira]'); await p.waitForSelector('dialog [name=todas]'); await olhar(p, N + ' › tirar conta'); await p.check('dialog [name=todas]'); await salva(); ok((await tem()) === 0, 'não tirou a série')
+  await ir(p, url, 'precos'); await p.locator('.cab [data-a=anotar]').click(); await p.selectOption('dialog [name=p]', 'abobora'); await p.fill('dialog [name=loja]', 'Mercado ' + tipo); await p.fill('dialog [name=v]', '3,99'); await salva(); ok(new RegExp('Mercado ' + tipo).test(await p.innerText('.cp')), 'preço não anotado')
+  await ir(p, url, 'tv'); await p.click('[data-a=abrir]'); await p.waitForSelector('.tvt .tvl div'); await p.waitForTimeout(150); await olhar(p, N + ' › TV'); ok(!/custo|margem/i.test(await p.innerText('.tvt')), 'TV mostrou o que não devia')
+  await p.click('.tvt'); await p.waitForSelector('.tvt', { state: 'detached' }); ok(await p.isVisible('#app .cp'), 'a TV não devolveu a tela'); await p.context().close()
 }
 async function caixa(url, tipo) {
   const p = await aba(url, tipo, 'normal', '003'), N = `caixa ${tipo}`, cel = tipo !== 'computador'; await ir(p, url, 'caixa')
@@ -138,7 +162,7 @@ async function continuar(url, tipo) {
 const fechaAvisos = (p) => p.evaluate(() => { for (const a of document.querySelectorAll('.aviso')) a.remove() })
 const lojas = [loja(true), loja(false), loja(false, true)]; for (const s of lojas) await new Promise((r) => s.servidor.listen(0, '127.0.0.1', r)); const [cheia, vazia, comeco] = lojas.map((s) => 'http://localhost:' + s.servidor.address().port)
 const erros = [], tarefa = async (f) => { try { await f() } catch (x) { erros.push(x.message.split('\n').slice(0, 3).join(' ') + (x.stack.match(/conferir\.js:\d+/g)?.slice(0, 3).join(' ') ?? '')) } }
-await Promise.all(Object.keys(TAM).flatMap((t) => [() => gestao(cheia, t, 'online', 'gestão'), ...(SO ? [] : [() => gestao(vazia, t, 'online', 'vazia'), () => gestao(comeco, t, 'online', 'começo'), () => entrada(cheia, t), ...(t === 'tablet' ? [] : [() => gestao(cheia, t, 'vinculado', 'loja')])])].map(tarefa)))
+await Promise.all(Object.keys(TAM).flatMap((t) => [() => gestao(cheia, t, 'online', 'gestão'), ...(SO ? [] : [() => gestao(vazia, t, 'online', 'vazia'), () => gestao(comeco, t, 'online', 'começo'), () => entrada(cheia, t), () => geral(cheia, t), ...(t === 'tablet' ? [] : [() => gestao(cheia, t, 'vinculado', 'loja')])])].map(tarefa)))
 if (!SO || SO === 'continuar') for (const t of ['celular', 'computador']) await tarefa(() => continuar(cheia, t))
 if (!SO) for (const t of Object.keys(TAM)) await tarefa(() => caixa(cheia, t)) // o caixa é um só: um de cada vez
 await nav.close(); for (const s of lojas) await s.fechar()

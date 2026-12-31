@@ -1,2 +1,2 @@
 // Gerado por npm run telas. Não editar.
-export const VERSAO = '0.7.0', CONJUNTO = '78501b6433527295'
+export const VERSAO = '0.8.0', CONJUNTO = 'e950becb5d6a38bb'

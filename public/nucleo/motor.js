@@ -29,6 +29,13 @@ export const diaSemana = (dia) => new Date(dia + 'T12:00:00Z').getUTCDay()
 export const LOCAIS = { loja: 'Banca', deposito: 'Depósito' }
 export const METODOS = ['dinheiro', 'pix', 'debito', 'credito']
 export const MOTIVOS_PERDA = ['Maduro demais', 'Estragado', 'Amassado', 'Vencido', 'Quebra de peso', 'Furto', 'Consumo interno', 'Devolução sem reuso', 'Outro']
+/** despesas da loja. As duas últimas saem do dinheiro, mas não são custo do mês: ficam fora do resultado. */
+export const CATEGORIAS = ['Aluguel', 'Salários', 'Energia', 'Água', 'Internet e telefone', 'Embalagens', 'Transporte', 'Impostos', 'Contador', 'Manutenção', 'Divulgação', 'Outras despesas', 'Retirada do dono', 'Equipamento e obra']
+export const FORA_DO_RESULTADO = ['Retirada do dono', 'Equipamento e obra']
+const DIA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+const diaCerto = (d, nome) => { exige(typeof d === 'string' && DIA.test(d) && somaDias(d, 0) === d, 'VALOR_INVALIDO', `${nome}: confira a data.`); return d }
+/** mesmo dia, n meses depois; 31 vira o último dia do mês curto */
+export function somaMeses(dia, n) { const [a, m, d] = dia.split('-').map(Number), t = a * 12 + m - 1 + n, ano = Math.floor(t / 12), mes = t % 12, fim = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate(); return `${ano}-${String(mes + 1).padStart(2, '0')}-${String(Math.min(d, fim)).padStart(2, '0')}` }
 const NIVEL = { operador: 1, gerente: 2, admin: 3 }
 
 const hash = (s) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677) } return (a >>> 0).toString(36) + (b >>> 0).toString(36) }
@@ -38,9 +45,9 @@ const mapa = () => Object.create(null) // sem herança: id "__proto__" não alca
 export function novoEstado() {
   return {
     versao: 1, seq: 0, comandos: mapa(),
-    config: { loja: 'Mega Hortifruti', endereco: 'Paciência · Rio de Janeiro', empresa: null, fiscal: 'desligado', fechamentoCego: true, pesoDigitado: 'gerente', lojaId: 'loja-1', sangriaGerente: true, horasOffline: 12, aparencia: null, pinCaixa: true, pinRetirar: true, descontoManual: true, tetoDescontoPct: 20, tetoItemPct: 30, precoManual: true, variacaoPrecoPct: 20, limiteDiferencaCent: 1000, logo: null, impressao: {}, etiqueta: { digitosCodigo: 5, conteudo: 'preco' }, orcamentoCompraCent: 0, diasHistorico: 28, limiteDescontoPct: 0 },
+    config: { loja: 'Mega Hortifruti', endereco: 'Paciência · Rio de Janeiro', empresa: null, fiscal: 'desligado', fechamentoCego: true, pesoDigitado: 'gerente', lojaId: 'loja-1', sangriaGerente: true, horasOffline: 12, aparencia: null, pinCaixa: true, pinRetirar: true, descontoManual: true, tetoDescontoPct: 20, tetoItemPct: 30, precoManual: true, variacaoPrecoPct: 20, limiteDiferencaCent: 1000, logo: null, impressao: {}, etiqueta: { digitosCodigo: 5, conteudo: 'preco' }, orcamentoCompraCent: 0, diasHistorico: 28, limiteDescontoPct: 0, taxas: { pix: { taxa: 0, dias: 0 }, debito: { taxa: 0, dias: 1 }, credito: { taxa: 0, dias: 30 } }, metaDiaCent: 0 },
     usuarios: mapa(), produtos: mapa(), fornecedores: mapa(), pedidos: mapa(), notas: mapa(), recebimentos: mapa(), contas: mapa(),
-    saldos: mapa(), movimentos: [], lotes: [], sessoes: mapa(), vendas: mapa(), devolucoes: mapa(), calendario: mapa(), deParaXml: mapa(), fichas: mapa(), producoes: mapa(), pendencias: [],
+    saldos: mapa(), movimentos: [], lotes: [], sessoes: mapa(), vendas: mapa(), devolucoes: mapa(), calendario: mapa(), deParaXml: mapa(), fichas: mapa(), producoes: mapa(), concorrentes: mapa(), pendencias: [],
     cont: { pedido: 0, recebimento: 0, devolucao: 0, sessao: 0, producao: 0, codigo: 0 },
   }
 }
@@ -113,6 +120,8 @@ const C = {
     exige(!d.fiscal || ['desligado', 'simulado'].includes(d.fiscal), 'VALOR_INVALIDO', 'Modo fiscal inválido.')
     for (const k of ['limiteDescontoPct', 'tetoDescontoPct', 'tetoItemPct', 'variacaoPrecoPct']) if (d[k] !== undefined) exige(Number.isInteger(d[k]) && d[k] >= 0 && d[k] <= 100, 'VALOR_INVALIDO', 'Os limites vão de 0 a 100%.')
     exige((d.limiteDescontoPct ?? e.config.limiteDescontoPct) <= (d.tetoDescontoPct ?? e.config.tetoDescontoPct) || d.tetoDescontoPct === undefined, 'VALOR_INVALIDO', 'O limite do operador não pode passar do teto da loja.')
+    if (d.taxas !== undefined) { exige(obj(d.taxas), 'VALOR_INVALIDO', 'Taxas inválidas.'); d = { ...d, taxas: Object.fromEntries(['pix', 'debito', 'credito'].map((m) => { const x = d.taxas[m] ?? {}; exige(int(x.taxa, 'Taxa') <= 3000 && int(x.dias, 'Prazo') <= 365, 'VALOR_INVALIDO', 'Confira a taxa e o prazo da maquininha.'); return [m, { taxa: x.taxa, dias: x.dias }] })) } }
+    if (d.metaDiaCent !== undefined) int(d.metaDiaCent, 'Meta de vendas')
     if (d.empresa) { const x = d.empresa; exige(cnpjValido(x.cnpj), 'VALOR_INVALIDO', 'Confira o CNPJ.'); d = { ...d, empresa: { razao: texto(x.razao, 'a razão social'), cnpj: soCnpj(x.cnpj), endereco: texto(x.endereco, 'o endereço completo') } } }
     for (const k of Object.keys(e.config)) if (d[k] !== undefined && !['aparencia', 'lojaId'].includes(k)) e.config[k] = d[k]
     return e.config
@@ -234,6 +243,7 @@ const C = {
     let acFrete = 0, dadoFrete = 0 // frete dividido pelo valor de cada item, sem perder centavo
     const pg = d.pagamento ?? { forma: 'pendente' }
     exige(['caixa', 'dinheiro', 'pix', 'debito', 'credito', 'pendente'].includes(pg.forma), 'VALOR_INVALIDO', 'Forma de pagamento inválida.')
+    if (pg.vence) diaCerto(pg.vence, 'Vencimento')
     const local = localDe(d.local)
     let sess = null
     if (pg.forma === 'caixa') sess = sessaoAberta(e, pg.sessaoId)
@@ -258,7 +268,7 @@ const C = {
     if (nota) { nota.status = 'recebida'; nota.recebimentoId = d.id; if (nota.totalCent !== produtosCent) divergencias.push({ tipo: 'total_nota', previsto: nota.totalCent, real: produtosCent }) }
     const numero = ++e.cont.recebimento
     if (sess) sess.movs.push({ id: d.id, tipo: 'sangria', valorCent: totalCent, motivo: `Compra nº ${numero} · ${e.fornecedores[fornecedorId].nome}`, compra: true, em: ctx.em, por: ctx.por })
-    return (e.recebimentos[d.id] = { id: d.id, numero, fornecedorId, pedidoId: ped?.id ?? null, notaChave: nota?.chave ?? null, itens, local, totalCent, freteCent, divergencias, pagamento: { forma: pg.forma, pagoEm: pg.forma === 'pendente' ? null : ctx.em }, em: ctx.em, por: ctx.por })
+    return (e.recebimentos[d.id] = { id: d.id, numero, fornecedorId, pedidoId: ped?.id ?? null, notaChave: nota?.chave ?? null, itens, local, totalCent, freteCent, divergencias, pagamento: { forma: pg.forma, pagoEm: pg.forma === 'pendente' ? null : ctx.em, ...(pg.forma === 'pendente' && pg.vence && { vence: pg.vence }) }, em: ctx.em, por: ctx.por })
   },
   'compra.pagar'(e, d, ctx) {
     exigeGerente(e, ctx, 'Pagamento de compra')
@@ -268,6 +278,56 @@ const C = {
     if (d.forma === 'caixa') sessaoAberta(e, d.sessaoId).movs.push({ id: d.id, tipo: 'sangria', valorCent: r.totalCent, motivo: `Compra nº ${r.numero}`, compra: true, em: ctx.em, por: ctx.por })
     r.pagamento = { forma: d.forma, pagoEm: ctx.em }
     return r
+  },
+
+  // ------------ financeiro
+  /** conta a pagar ou a receber: uma vez, repetida todo mês ou dividida em parcelas. Editar só enquanto está aberta. */
+  'conta.salvar'(e, d, ctx) {
+    exigeGerente(e, ctx, 'Financeiro')
+    exige(['pagar', 'receber'].includes(d.tipo), 'VALOR_INVALIDO', 'Escolha se é para pagar ou receber.')
+    const velha = e.contas[d.id]; exige(!velha || velha.situacao === 'aberta', 'CONTA_ENCERRADA', 'Esta conta já foi encerrada e não muda mais.')
+    const valor = int(d.valorCent, 'Valor', 1), vence = diaCerto(d.vence, 'Vencimento'), como = velha ? 'uma' : d.como ?? 'uma', vezes = como === 'uma' ? 1 : int(d.vezes, 'Quantidade de meses', 2)
+    exige(['uma', 'repete', 'parcela'].includes(como) && vezes <= 36, 'VALOR_INVALIDO', 'Use de 2 a 36 meses.'); exige(como !== 'parcela' || valor >= vezes, 'VALOR_INVALIDO', 'O valor é pequeno demais para dividir.')
+    exige(d.tipo === 'receber' || CATEGORIAS.includes(d.categoria), 'CAMPO_OBRIGATORIO', 'Escolha a categoria.'); exige(!d.fornecedorId || e.fornecedores[d.fornecedorId], 'FORNECEDOR', 'Fornecedor não encontrado.')
+    const base = { tipo: d.tipo, descricao: texto(d.descricao, 'o que é a conta'), categoria: d.tipo === 'pagar' ? d.categoria : 'Outras entradas', fornecedorId: d.fornecedorId || null, obs: String(d.obs ?? '').trim().slice(0, 200) }
+    if (velha) return Object.assign(velha, base, { valorCent: valor, vence })
+    for (let i = 0; i < vezes; i++) exige(!e.contas[i ? `${d.id}-${i + 1}` : d.id], 'CONTA', 'Esta conta já existe.')
+    let dado = 0; const ids = []
+    for (let i = 0; i < vezes; i++) {
+      const ate = como === 'parcela' ? divR(valor * (i + 1), vezes) : 0, v = como === 'parcela' ? ate - dado : valor; dado = ate
+      const id = i ? `${d.id}-${i + 1}` : d.id; ids.push(id)
+      e.contas[id] = { id, ...base, valorCent: v, vence: somaMeses(vence, i), grupo: vezes > 1 ? d.id : null, parcela: vezes > 1 ? `${i + 1} de ${vezes}` : '', situacao: 'aberta', pago: null, em: ctx.em, por: ctx.por }
+    }
+    return { ...e.contas[d.id], ids }
+  },
+  'conta.baixar'(e, d, ctx) {
+    exigeGerente(e, ctx, 'Pagamento de conta')
+    const x = e.contas[d.contaId] ?? falha('CONTA', 'Conta não encontrada.'); exige(x.situacao === 'aberta', 'JA_PAGO', 'Esta conta já foi encerrada.')
+    exige(['caixa', 'dinheiro', 'pix', 'debito', 'credito'].includes(d.forma), 'VALOR_INVALIDO', 'Escolha a forma de pagamento.')
+    const dia = diaCerto(d.dia ?? diaDe(ctx.em), 'Data do pagamento'), valor = int(d.valorCent ?? x.valorCent, 'Valor pago', 1); exige(dia <= diaDe(ctx.em), 'VALOR_INVALIDO', 'O pagamento não pode ter data futura.')
+    if (d.forma === 'caixa') sessaoAberta(e, d.sessaoId).movs.push({ id: d.id, tipo: x.tipo === 'pagar' ? 'sangria' : 'suprimento', valorCent: valor, motivo: x.descricao, conta: x.id, em: ctx.em, por: ctx.por })
+    x.situacao = 'paga'; x.pago = { dia, forma: d.forma, valorCent: valor, em: ctx.em, por: ctx.por, ...(d.forma === 'caixa' && { sessaoId: d.sessaoId }) }
+    return x
+  },
+  /** pagou por engano: a conta volta a ficar aberta. Se saiu da gaveta, o dinheiro volta para o mesmo caixa. */
+  'conta.estornar'(e, d, ctx) {
+    exigeGerente(e, ctx, 'Estorno')
+    const x = e.contas[d.contaId] ?? falha('CONTA', 'Conta não encontrada.'); exige(x.situacao === 'paga', 'CONTA', 'Esta conta não está paga.')
+    if (x.pago.forma === 'caixa') { exige(!e.sessoes[x.pago.sessaoId]?.fechamento, 'CAIXA_FECHADO', 'O caixa deste pagamento já foi fechado. Lance uma conta nova para acertar.'); e.sessoes[x.pago.sessaoId].movs.push({ id: d.id, tipo: x.tipo === 'pagar' ? 'suprimento' : 'sangria', valorCent: x.pago.valorCent, motivo: 'Estorno: ' + x.descricao, conta: x.id, em: ctx.em, por: ctx.por }) }
+    x.situacao = 'aberta'; x.pago = null; return x
+  },
+  'conta.excluir'(e, d, ctx) {
+    exigeGerente(e, ctx, 'Exclusão de conta')
+    const x = e.contas[d.contaId] ?? falha('CONTA', 'Conta não encontrada.'); exige(x.situacao === 'aberta', 'CONTA_ENCERRADA', 'Só dá para tirar conta em aberto.')
+    const ls = d.seguintes && x.grupo ? Object.values(e.contas).filter((y) => y.grupo === x.grupo && y.situacao === 'aberta' && y.vence >= x.vence) : [x]
+    for (const y of ls) { y.situacao = 'cancelada'; y.canceladaPor = ctx.por }
+    return { tiradas: ls.length }
+  },
+  /** preço visto em outra loja: serve para comparar, não muda o nosso */
+  'concorrente.anotar'(e, d, ctx) {
+    exigeGerente(e, ctx, 'Preço do concorrente')
+    const p = prod(e, d.produtoId), x = { loja: texto(d.loja, 'a loja').slice(0, 60), precoCent: int(d.precoCent, 'Preço', 1), em: ctx.em, por: ctx.por }
+    ;(e.concorrentes[p.id] ??= []).push(x); return x
   },
 
   // ------------ estoque

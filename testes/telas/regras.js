@@ -16,7 +16,7 @@ export function conferir() {
       const txt = nos.map((n) => n.data).join(' ').trim()
       if (/undefined|NaN|\[object|\bnull\b|�/.test(txt)) diz('texto quebrado', e)
       if (parseFloat(s.fontSize) < 11) diz('letra pequena', e, s.fontSize)
-      const caixa = sobe(e, (p) => p.matches('button,a,.b,.sel,.c,.campo,.nota,td,th,.kv,.lapp,.aviso,dialog,main,form') || p === raiz), cr = caixa.getBoundingClientRect(), pag = caixa === raiz || caixa.matches('main,dialog,form,.ent'), corta = sobe(e, (p) => ['hidden', 'clip'].includes(S(p).overflowX) && p !== document.body), kr = corta?.getBoundingClientRect(), rl = rola(e)
+      const caixa = sobe(e, (p) => p.matches('button,a,.b,.sel,.c,.tvl>div,.campo,.nota,td,th,.kv,.lapp,.aviso,dialog,main,form') || p === raiz), cr = caixa.getBoundingClientRect(), pag = caixa === raiz || caixa.matches('main,dialog,form,.ent'), corta = sobe(e, (p) => ['hidden', 'clip'].includes(S(p).overflowX) && p !== document.body), kr = corta?.getBoundingClientRect(), rl = rola(e)
       for (const n of nos) { const g = document.createRange(); g.selectNodeContents(n); for (const r of g.getClientRects()) { if (r.width < 1) continue; textos.push({ e, r })
         if (r.left < cr.left - 1 || r.right > cr.right + 1 || (!pag && (r.bottom > cr.bottom + 3 || r.top < cr.top - 3))) { diz('texto saiu da caixa', e, `passou ${Math.round(Math.max(cr.left - r.left, r.right - cr.right, pag ? 0 : r.bottom - cr.bottom, pag ? 0 : cr.top - r.top))}px de ${nome(caixa)}`); break }
         if (!rl && (r.left < -1 || r.right > L + 1)) { diz('texto fora da tela', e); break }

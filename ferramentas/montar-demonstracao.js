@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), le = (f) => fs.readFileSync(path.join(R, f), 'utf8')
-const CEL = process.argv.includes('--celular'), ordem = ['public/nucleo/logo.js', 'public/nucleo/balanca.js', 'public/nucleo/motor.js', 'public/nucleo/consultas.js', 'public/nucleo/nfe.js', 'public/nucleo/documentos.js', 'public/api.js', CEL ? 'public/api-nuvem.js' : 'public/api-local.js', 'public/nucleo/lista-inicial.js', 'public/rascunhos.js', 'public/versao.js', 'public/base.js', 'public/atualizar.js', 'public/arte.js', 'public/gestor-balanca.js', 'public/pdv.js', 'public/retaguarda.js', ...(CEL ? [] : ['ferramentas/semente.js']), 'public/app.js']
+const CEL = process.argv.includes('--celular'), ordem = ['public/nucleo/logo.js', 'public/nucleo/balanca.js', 'public/nucleo/motor.js', 'public/nucleo/consultas.js', 'public/nucleo/nfe.js', 'public/nucleo/documentos.js', 'public/api.js', CEL ? 'public/api-nuvem.js' : 'public/api-local.js', 'public/nucleo/lista-inicial.js', 'public/rascunhos.js', 'public/versao.js', 'public/base.js', 'public/atualizar.js', 'public/arte.js', 'public/gestor-balanca.js', 'public/pdv.js', 'public/gestao.js', 'public/retaguarda.js', ...(CEL ? [] : ['ferramentas/semente.js']), 'public/app.js']
 let js = ''
 for (const f of ordem) {
   const nomes = []

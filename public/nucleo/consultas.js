@@ -1,5 +1,5 @@
 // Mega Hortifruti · leituras e relatórios (nunca alteram o estado)
-import { LOCAIS, diaDe, somaDias, diaSemana, divR, esperado, METODOS } from './motor.js'
+import { LOCAIS, diaDe, somaDias, diaSemana, divR, esperado, METODOS, FUSO, FORA_DO_RESULTADO } from './motor.js'
 
 const lista = (o) => Object.values(o)
 const no = (em, f) => { const d = diaDe(em); return (!f.de || d >= f.de) && (!f.ate || d <= f.ate) }
@@ -12,6 +12,16 @@ export function lotesRestantes(e, produtoId, porProduto) {
   const ls = porProduto ? porProduto[produtoId] ?? [] : e.lotes.filter((l) => l.produtoId === produtoId)
   for (let i = ls.length - 1; i >= 0 && falta > 0; i--) { const q = Math.min(falta, ls[i].qtd); r.unshift({ ...ls[i], resta: q }); falta -= q }
   return r
+}
+const DIA = 864e5, entreDias = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / DIA)
+const horaDe = (em) => new Date(new Date(em).getTime() + FUSO).getUTCHours()
+/** mesmo tamanho de período, em semanas cheias para trás: compara segunda com segunda */
+export const periodoAntes = ({ de, ate }) => { const n = Math.ceil((entreDias(de, ate) + 1) / 7) * 7; return { de: somaDias(de, -n), ate: somaDias(ate, -n), recuo: n } }
+/** o que a maquininha desconta e quando paga */
+const recebivel = (cfg, metodo, valorCent, em) => { const t = cfg.taxas?.[metodo] ?? { taxa: 0, dias: 0 }, taxaCent = divR(valorCent * t.taxa, 10000); return { taxaCent, liquidoCent: valorCent - taxaCent, dia: somaDias(diaDe(em), t.dias) } }
+function* meiosEletronicos(e) {
+  for (const v of lista(e.vendas)) for (const p of v.pagamentos) if (p.metodo !== 'dinheiro') yield { metodo: p.metodo, valorCent: p.valorCent, em: v.em }
+  for (const d of lista(e.devolucoes)) for (const p of d.estornos) if (p.metodo !== 'dinheiro') yield { metodo: p.metodo, valorCent: -p.valorCent, em: d.em }
 }
 const agrupa = (xs, k) => { const r = {}; for (const x of xs) (r[x[k]] ??= []).push(x); return r }
 
@@ -61,7 +71,8 @@ export const consultas = {
     const r = e.pendencias.filter((p) => !p.resolvida).map((p) => ({ ...p, resolvivel: true }))
     const add = (tipo, msg, ref) => r.push({ tipo, msg, ref })
     for (const n of lista(e.notas)) if (n.status === 'a_conferir') add('nota', `Nota ${n.numero} de ${n.emitente} aguarda conferência`, n.chave)
-    for (const x of lista(e.recebimentos)) if (!x.pagamento.pagoEm) add('compra_pagar', `Compra nº ${x.numero} sem pagamento registrado`, x.id)
+    for (const x of lista(e.recebimentos)) if (!x.pagamento.pagoEm && !(hoje && x.pagamento.vence > hoje)) add('compra_pagar', x.pagamento.vence && hoje ? `Compra nº ${x.numero} ${x.pagamento.vence < hoje ? 'está vencida' : 'vence hoje'}` : `Compra nº ${x.numero} sem pagamento registrado`, x.id)
+    if (hoje) for (const x of lista(e.contas)) if (x.situacao === 'aberta' && x.vence <= hoje) add('conta', `${x.descricao}: ${x.tipo === 'pagar' ? 'conta' : 'valor a receber'} ${x.vence < hoje ? 'em atraso' : 'para hoje'}`, x.id)
     for (const p of lista(e.pedidos)) if (p.status === 'parcial') add('pedido', `Pedido nº ${p.numero} chegou incompleto`, p.id)
     const fis = {}; for (const v of lista(e.vendas)) if (['pendente', 'rejeitado', 'contingencia'].includes(v.fiscal.status)) fis[v.fiscal.status] = (fis[v.fiscal.status] ?? 0) + 1
     for (const [k, n] of Object.entries(fis)) add('fiscal', `${n} nota(s) fiscal(is) em situação "${k}" (simulado)`, k)
@@ -69,6 +80,73 @@ export const consultas = {
     if (hoje) { const pp = agrupa(e.lotes, 'produtoId'); for (const id of Object.keys(pp)) for (const l of lotesRestantes(e, id, pp)) if (l.validade && l.validade <= hoje) add('validade', `${e.produtos[id].nome}: cerca de ${(l.resta / 1000).toLocaleString('pt-BR')} ${e.produtos[id].unidade} ${l.validade < hoje ? 'com validade vencida' : 'vence hoje'}`, id) }
     return r
   },
+  /** tudo que a tela de início mostra, numa consulta só */
+  inicio(e, { hoje, agora, ...f }) {
+    const p = consultas.painel(e, f), a = periodoAntes(f), corte = f.ate === hoje && agora ? new Date(agora).getTime() - a.recuo * DIA : Infinity, vale = (x) => no(x.em, a) && Date.parse(x.em) <= corte
+    const antes = { faturamentoCent: 0, cupons: 0, margemCent: 0 }
+    for (const v of lista(e.vendas)) if (vale(v)) { antes.faturamentoCent += v.totalCent; antes.margemCent += v.totalCent - v.itens.reduce((t, i) => t + i.custoCent, 0); if (!v.itens.every((i) => i.devolvidoQtd === i.qtd)) antes.cupons++ }
+    for (const d of lista(e.devolucoes)) if (vale(d)) { antes.faturamentoCent -= d.totalCent; antes.margemCent -= d.totalCent - d.itens.reduce((t, i) => t + i.custoCent, 0) }
+    antes.ticketCent = antes.cupons ? divR(antes.faturamentoCent, antes.cupons) : 0
+    const porHora = f.de === f.ate ? Array(24).fill(0) : null; if (porHora) for (const v of lista(e.vendas)) if (no(v.em, f)) porHora[horaDe(v.em)] += v.totalCent
+    const val = consultas.validade(e, { hoje }), dias = entreDias(f.de, f.ate) + 1
+    return {
+      p, antes, porHora, dias, metaCent: (e.config.metaDiaCent ?? 0) * dias, pendencias: consultas.pendencias(e, { hoje }), topo: consultas.faturamento(e, f).linhas.slice(0, 5).map(({ produtoId, nome: n, unidade, liquidoQtd, faturamentoCent }) => ({ produtoId, nome: n, unidade, liquidoQtd, faturamentoCent })),
+      validade: val.filter((x) => x.dias <= 2).slice(0, 5), financeiro: consultas.financeiro(e, { hoje }).resumo,
+      passos: [lista(e.produtos).length > 0, lista(e.fornecedores).length > 0, lista(e.recebimentos).length > 0, lista(e.saldos).some((s) => s.locais.loja > 0) || lista(e.vendas).length > 0, lista(e.vendas).length > 0],
+    }
+  },
+  /** lotes que ainda devem estar na loja, do que vence primeiro para o que vence depois */
+  validade(e, { hoje }) {
+    const pp = agrupa(e.lotes, 'produtoId')
+    return Object.keys(pp).flatMap((id) => { const p = e.produtos[id], cm = custoMedio(e.saldos[id]); return lotesRestantes(e, id, pp).filter((l) => l.validade).map((l) => ({ produtoId: id, nome: p.nome, unidade: p.unidade, lote: l.lote, validade: l.validade, dias: entreDias(hoje, l.validade), resta: l.resta, custoCent: divR(l.resta * cm, 1000), precoCent: p.precoCent })) }).sort((a, b) => a.validade.localeCompare(b.validade) || b.custoCent - a.custoCent)
+  },
+  /** contas, compras a pagar e cartão a cair. O cartão é previsão: usa a taxa e o prazo cadastrados. */
+  financeiro(e, { hoje }) {
+    const forn = (id) => e.fornecedores[id]?.nome ?? ''
+    const abertas = [
+      ...lista(e.contas).filter((x) => x.situacao === 'aberta').map((x) => ({ origem: 'conta', id: x.id, tipo: x.tipo, descricao: x.descricao, categoria: x.categoria, fornecedorId: x.fornecedorId, fornecedor: forn(x.fornecedorId), valorCent: x.valorCent, vence: x.vence, parcela: x.parcela, grupo: x.grupo, obs: x.obs })),
+      ...lista(e.recebimentos).filter((r) => !r.pagamento.pagoEm).map((r) => ({ origem: 'compra', id: r.id, tipo: 'pagar', descricao: `Compra nº ${r.numero}`, categoria: 'Compra de mercadoria', fornecedor: forn(r.fornecedorId), valorCent: r.totalCent, vence: r.pagamento.vence ?? diaDe(r.em), parcela: '' })),
+    ].sort((a, b) => a.vence.localeCompare(b.vence) || b.valorCent - a.valorCent)
+    const encerradas = lista(e.contas).filter((x) => x.situacao === 'paga').sort((a, b) => b.pago.em.localeCompare(a.pago.em)).slice(0, 100).map((x) => ({ id: x.id, tipo: x.tipo, descricao: x.descricao, categoria: x.categoria, fornecedor: forn(x.fornecedorId), parcela: x.parcela, vence: x.vence, pago: { dia: x.pago.dia, forma: x.pago.forma, valorCent: x.pago.valorCent, quem: nome(e, x.pago.por) } }))
+    const dias = Array.from({ length: 30 }, (_, i) => ({ dia: somaDias(hoje, i), entraCent: 0, saiCent: 0 })), D = Object.fromEntries(dias.map((d) => [d.dia, d]))
+    let cartaoCent = 0; for (const x of meiosEletronicos(e)) if (x.metodo !== 'pix') { const r = recebivel(e.config, x.metodo, x.valorCent, x.em); if (r.dia > hoje) { cartaoCent += r.liquidoCent; if (D[r.dia]) D[r.dia].entraCent += r.liquidoCent } }
+    for (const x of abertas) { const d = D[x.vence < hoje ? hoje : x.vence]; if (d) d[x.tipo === 'pagar' ? 'saiCent' : 'entraCent'] += x.valorCent }
+    const soma = (f) => abertas.filter(f).reduce((t, x) => t + x.valorCent, 0), pagar = (f) => soma((x) => x.tipo === 'pagar' && f(x)), sem = somaDias(hoje, 7)
+    return {
+      abertas, encerradas, dias, taxas: e.config.taxas, metaDiaCent: e.config.metaDiaCent,
+      resumo: { atrasadoCent: pagar((x) => x.vence < hoje), atrasadas: abertas.filter((x) => x.tipo === 'pagar' && x.vence < hoje).length, hojeCent: pagar((x) => x.vence === hoje), semanaCent: pagar((x) => x.vence > hoje && x.vence <= sem), pagarCent: pagar(() => true), receberCent: soma((x) => x.tipo === 'receber'), cartaoCent },
+    }
+  },
+  /** resultado da loja: o que vendeu, menos o que custou, perdeu e gastou. Despesa entra pelo vencimento. */
+  resultado(e, f) {
+    const conta = (f) => {
+      const p = consultas.painel(e, f), ajusteCent = e.movimentos.filter((m) => m.tipo === 'ajuste' && no(m.em, f)).reduce((t, m) => t + m.custoCent, 0)
+      let taxasCent = 0; for (const x of meiosEletronicos(e)) if (no(x.em, f)) taxasCent += recebivel(e.config, x.metodo, x.valorCent, x.em).taxaCent
+      const cs = lista(e.contas).filter((x) => x.situacao !== 'cancelada' && x.vence >= f.de && x.vence <= f.ate), v = (x) => x.pago?.valorCent ?? x.valorCent, cat = {}, fora = {}
+      for (const x of cs) if (x.tipo === 'pagar') { const g = FORA_DO_RESULTADO.includes(x.categoria) ? fora : cat; g[x.categoria] = (g[x.categoria] ?? 0) + v(x) }
+      const total = (o) => lista(o).reduce((t, x) => t + x, 0), outrasCent = cs.filter((x) => x.tipo === 'receber').reduce((t, x) => t + v(x), 0), despesasCent = total(cat)
+      const resultadoCent = p.faturamentoCent - p.cmvCent - p.perdasCent + ajusteCent - taxasCent - despesasCent + outrasCent
+      return { vendasCent: p.faturamentoCent, cmvCent: p.cmvCent, margemCent: p.margemCent, perdasCent: p.perdasCent, ajusteCent, taxasCent, despesas: cat, despesasCent, outrasCent, resultadoCent, fora, foraCent: total(fora), ficouCent: resultadoCent - total(fora) }
+    }
+    const x = conta(f), dias = entreDias(f.de, f.ate) + 1, sobraPct = x.vendasCent > 0 ? (x.vendasCent - x.cmvCent - x.perdasCent + x.ajusteCent - x.taxasCent) / x.vendasCent : 0
+    return { ...x, dias, empateDiaCent: sobraPct > 0 && x.despesasCent ? Math.ceil(x.despesasCent / sobraPct / dias) : null }
+  },
+  /** curva ABC, horários e dias mais fortes, e o que está parado */
+  indicadores(e, f) {
+    const { linhas, total } = consultas.faturamento(e, f), base = linhas.reduce((t, l) => t + Math.max(0, l.faturamentoCent), 0); let ac = 0
+    const abc = linhas.filter((l) => l.faturamentoCent > 0).map((l) => { const antes = base ? ac / base : 0; ac += l.faturamentoCent; return { produtoId: l.produtoId, nome: l.nome, unidade: l.unidade, liquidoQtd: l.liquidoQtd, faturamentoCent: l.faturamentoCent, margemCent: l.margemCent, margemPct: l.margemPct, partePct: (l.faturamentoCent / base) * 100, classe: antes < .8 ? 'A' : antes < .95 ? 'B' : 'C' } })
+    const horas = Array.from({ length: 24 }, (_, h) => ({ h, cent: 0, cupons: 0 })), semana = Array.from({ length: 7 }, (_, d) => ({ d, cent: 0, dias: new Set() }))
+    for (const v of lista(e.vendas)) if (no(v.em, f)) { const h = horas[horaDe(v.em)], d = diaDe(v.em), s = semana[diaSemana(d)]; h.cent += v.totalCent; h.cupons++; s.cent += v.totalCent; s.dias.add(d) }
+    const vendeu = new Set(linhas.filter((l) => l.vendidoQtd > 0).map((l) => l.produtoId))
+    const parados = lista(e.produtos).filter((p) => p.ativo && !vendeu.has(p.id) && (e.saldos[p.id]?.qtd ?? 0) > 0).map((p) => ({ produtoId: p.id, nome: p.nome, unidade: p.unidade, qtd: e.saldos[p.id].qtd, valorCent: e.saldos[p.id].valorCent })).sort((a, b) => b.valorCent - a.valorCent)
+    return { total, abc, horas, semana: semana.map((s) => ({ d: s.d, mediaCent: s.dias.size ? divR(s.cent, s.dias.size) : 0, dias: s.dias.size })), parados }
+  },
+  /** nosso preço ao lado do último preço visto em cada concorrente */
+  concorrencia(e) {
+    return lista(e.produtos).filter((p) => p.ativo).map((p) => { const ult = {}; for (const x of e.concorrentes[p.id] ?? []) ult[x.loja.toLowerCase()] = { loja: x.loja, precoCent: x.precoCent, em: x.em }; const notas = lista(ult).sort((a, b) => a.precoCent - b.precoCent); return { id: p.id, nome: p.nome, unidade: p.unidade, precoCent: p.precoCent, custoMedioCent: custoMedio(e.saldos[p.id]), notas, menorCent: notas[0]?.precoCent ?? null } }).sort((a, b) => !!b.notas.length - !!a.notas.length || a.nome.localeCompare(b.nome, 'pt-BR'))
+  },
+  /** o que a TV da loja mostra: só nome e preço, nunca custo */
+  tv: (e) => ({ produtos: lista(e.produtos).filter((p) => p.ativo).map((p) => ({ id: p.id, nome: p.nome, categoria: p.categoria, unidade: p.unidade, precoCent: p.precoCent, tem: (e.saldos[p.id]?.qtd ?? 0) > 0 })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) }),
   estoque(e, { hoje }) {
     const pp = agrupa(e.lotes, 'produtoId')
     return lista(e.produtos).map(({ historicoPreco, ...p }) => {
