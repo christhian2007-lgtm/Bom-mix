@@ -1,10 +1,10 @@
-# Bom Mix Hortifruti 0.6
+# Mega Hortifruti 0.7
 
 ## Computador do caixa (Windows 10 ou 11)
 1. Clique com o botão direito no arquivo .zip e escolha **Extrair tudo**.
-2. Abra **Instalar Bom Mix.bat**. Se o Windows avisar que não conhece o programa, clique em Mais informações > Executar assim mesmo.
+2. Abra **Instalar Mega.bat**. Se o Windows avisar que não conhece o programa, clique em Mais informações > Executar assim mesmo.
 3. Responda se quer usar o celular pelo Wi-Fi da loja. Se o firewall perguntar, permita só em redes privadas.
-4. Ficam dois ícones: **Bom Mix - Caixa** e **Bom Mix - Gestão**. O servidor liga junto com o Windows.
+4. Ficam dois ícones: **Mega - Caixa** e **Mega - Gestão**. O servidor liga junto com o Windows.
 
 Precisa de internet só nesta instalação, para baixar o Node.js do site oficial. Não pede senha de administrador.
 - Dados: `%LOCALAPPDATA%\BomMix\dados`. Cópias de hora em hora em `dados\copias`.
@@ -18,7 +18,7 @@ No computador, rode com a opção de celular. No aparelho, no mesmo Wi-Fi, abra 
 
 **iPhone e Android, dentro ou fora da loja, grátis e temporário:**
 1. Crie o administrador no computador antes.
-2. Abra o ícone **Bom Mix - Ligar no celular**. Ele mostra e copia um endereço `https://....trycloudflare.com`.
+2. Abra o ícone **Mega - Ligar no celular**. Ele mostra e copia um endereço `https://....trycloudflare.com`.
 3. Abra no celular. Android: Chrome > três pontos > Instalar app. iPhone: Safari > Compartilhar > Adicionar à Tela de Início.
 
 Serve para teste. O endereço muda toda vez que a janela é fechada, e o app instalado precisa ser instalado de novo. O computador e a janela precisam ficar ligados. Quem tiver o endereço chega à tela de entrada, então não divulgue.

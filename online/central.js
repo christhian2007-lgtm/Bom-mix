@@ -1,4 +1,4 @@
-// Bom Mix · servidor online. Mesmas regras do computador da loja, com os dados no Postgres.
+// Mega Hortifruti · servidor online. Mesmas regras do computador da loja, com os dados no Postgres.
 // Roda na função "api" do Supabase e também nos testes: só depende de rpc(nome, argumentos).
 import { randomBytes, randomUUID, randomInt, scryptSync, timingSafeEqual } from 'node:crypto'
 import { Buffer } from 'node:buffer'
@@ -53,13 +53,13 @@ export function criarCentral({ rpc }) {
     if (u.papel !== 'admin') return abrirAcesso(q, u)
     const m = await bd('mfa', { u: u.id }); if (m?.ativo && q.apId && (await bd('confiavel', { aparelho: q.apId, u: u.id }))) return abrirAcesso(q, u)
     const id = randomBytes(24).toString('base64url'); await bd('desafio', { id: sha(id), u: u.id }); if (m?.ativo) return { mfa: 'codigo', desafio: id, confiar: true }
-    const chave = novaChave(); await bd('mfa_nova', { u: u.id, chave }); return { mfa: 'cadastrar', desafio: id, confiar: true, chave, link: `otpauth://totp/Bom%20Mix:${encodeURIComponent(u.codigo)}?secret=${chave}&issuer=Bom%20Mix` }
+    const chave = novaChave(); await bd('mfa_nova', { u: u.id, chave }); return { mfa: 'cadastrar', desafio: id, confiar: true, chave, link: `otpauth://totp/Mega%20Hortifruti:${encodeURIComponent(u.codigo)}?secret=${chave}&issuer=Mega%20Hortifruti` }
   }
   const quem = (q) => { const u = q.acesso && estado.usuarios[q.acesso.usuario_id]; if (!u?.ativo) throw new Erro('SESSAO', 'Entre novamente.'); if (u.papel === 'operador') exigeAparelho(q); return u }
   const soAdmin = (q) => { const u = quem(q); if (u.papel !== 'admin') throw new Erro('SEM_PERMISSAO', 'Área do administrador.'); return u }
   const semEspiar = (u, tipo, r) => (tipo === 'caixa.fechar' && !gerente(u) && estado.config.fechamentoCego && r.resultado ? { ...r, resultado: { em: r.resultado.em, contado: r.resultado.contado, cego: true } } : r)
   const usaCodigo = async (q, tipo, codigo) => { await segura(q); const por = await bd('codigo_usa', { tipo, hash: sha(tipo + ':' + String(codigo ?? '').replace(/\D/g, '')) }); if (!por) { await anotar(q, 'codigo_errado', null, tipo); throw new Erro('CODIGO', 'Código errado ou vencido. Peça um novo.') } return por }
-  const naLoja = () => { throw new Erro('IMPRESSORA', 'A impressão sai no computador da loja. Abra lá o Bom Mix - Caixa.') }
+  const naLoja = () => { throw new Erro('IMPRESSORA', 'A impressão sai no computador da loja. Abra lá o Mega - Caixa.') }
 
   const api = {
     'GET situacao': async () => { temPin ||= !!(await bd('creds')); return { ok: true, online: true, instalar: !temPin, loja: estado.config.loja } },

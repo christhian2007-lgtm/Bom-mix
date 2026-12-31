@@ -1,4 +1,4 @@
-// Bom Mix · balanças. Protocolos seriais + detecção de peso estável. Sem dependência do navegador, para poder ser testado.
+// Mega Hortifruti · balanças. Protocolos seriais + detecção de peso estável. Sem dependência do navegador, para poder ser testado.
 const ENQ = 0x05, STX = 0x02, ETX = 0x03, CR = 0x0d
 
 /** situacao: 'homologar' = protocolo implementado pelo manual/uso de mercado, falta testar com o aparelho da loja */

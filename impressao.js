@@ -1,4 +1,4 @@
-// Bom Mix · fila de impressão. Cada trabalho tem um id único e uma situação: pendente, enviada ou descartada.
+// Mega Hortifruti · fila de impressão. Cada trabalho tem um id único e uma situação: pendente, enviada ou descartada.
 // "enviada" = entregue ao sistema de impressão do Windows. Ele não garante que o papel saiu.
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'

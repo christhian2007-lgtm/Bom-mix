@@ -1,4 +1,4 @@
-// Porta de entrada do Bom Mix online. central.js é gerado por "node ferramentas/juntar-funcao.js".
+// Porta de entrada do Mega Hortifruti online. central.js é gerado por "node ferramentas/juntar-funcao.js".
 // @ts-ignore arquivo gerado
 import { criarCentral } from './central.js'
 const url = Deno.env.get('SUPABASE_URL')!, novas = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}'), chave: string = novas.default ?? Object.values(novas)[0] ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!

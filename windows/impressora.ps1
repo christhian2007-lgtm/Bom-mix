@@ -1,4 +1,4 @@
-# Bom Mix: lista impressoras e envia bytes prontos (ESC/POS ou ZPL) pela fila do Windows, usando o driver ja instalado.
+# Mega Hortifruti: lista impressoras e envia bytes prontos (ESC/POS ou ZPL) pela fila do Windows, usando o driver ja instalado.
 param([switch]$Listar, [string]$Impressora, [string]$Arquivo)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -24,7 +24,7 @@ public static class BomMixRaw {
   static void Falha(string onde) { throw new Exception(onde + " (codigo " + Marshal.GetLastWin32Error() + ")"); }
   public static void Enviar(string nome, byte[] b) {
     IntPtr h; if (!OpenPrinterW(nome, out h, IntPtr.Zero)) Falha("Nao abriu a impressora");
-    try { var d = new DOC { Nome = "Bom Mix", Saida = null, Tipo = "RAW" }; if (StartDocPrinterW(h, 1, d) == 0) Falha("Nao iniciou a impressao");
+    try { var d = new DOC { Nome = "Mega Hortifruti", Saida = null, Tipo = "RAW" }; if (StartDocPrinterW(h, 1, d) == 0) Falha("Nao iniciou a impressao");
       try { if (!StartPagePrinter(h)) Falha("Nao iniciou a pagina"); int n; if (!WritePrinter(h, b, b.Length, out n) || n != b.Length) Falha("Nao enviou tudo"); EndPagePrinter(h); } finally { EndDocPrinter(h); }
     } finally { ClosePrinter(h); }
   }

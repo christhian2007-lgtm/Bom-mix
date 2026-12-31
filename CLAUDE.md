@@ -1,4 +1,4 @@
-# Regras do projeto (Bom Mix Hortifruti)
+# Regras do projeto (Mega Hortifruti)
 - Falar em português simples. Debater mudanças grandes antes de executar.
 - Só opções gratuitas. Nunca pedir senha ou chave no chat; nenhuma chave no repositório ou na Cloudflare.
 - `public/nucleo/motor.js` é a única fonte das regras: roda no computador da loja, no online e nos testes. Mudança nele precisa continuar lendo todos os eventos antigos com o mesmo resultado.

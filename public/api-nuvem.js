@@ -1,4 +1,4 @@
-// Bom Mix · versão que abre no celular pela conta Claude do dono. Mesmo motor; grava num banco privado, em blocos de eventos.
+// Mega Hortifruti · versão que abre no celular pela conta Claude do dono. Mesmo motor; grava num banco privado, em blocos de eventos.
 // Um aparelho grava por vez (trava curta). Antes de gravar, cada um lê o que os outros fizeram.
 import { novoEstado, executar, conferirChegada, Erro } from './nucleo/motor.js'
 import { consultar } from './nucleo/consultas.js'

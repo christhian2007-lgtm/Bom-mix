@@ -1,5 +1,5 @@
-// Bom Mix · avisa quando sai versão nova. Quem decide a hora é a pessoa; o que ela está fazendo fica guardado.
-import { h, pinta, marca, avisar, guardaSegura } from './base.js'
+// Mega Hortifruti · avisa quando sai versão nova. Quem decide a hora é a pessoa; o que ela está fazendo fica guardado.
+import { h, pinta, marcaGrande, avisar, guardaSegura } from './base.js'
 import { VERSAO, CONJUNTO } from './versao.js'
 export { VERSAO }
 let nova = null, espera = 0, cartao = null, vendo = false, trabalho = () => ''
@@ -12,16 +12,16 @@ function mostrar() {
   if (!nova || Date.now() < espera) { cartao?.remove(); cartao = null; return }
   if (cartao || document.querySelector('dialog[open]')) return // não cobre o que a pessoa está fazendo: aparece quando a janela fechar
   cartao = document.createElement('section'); cartao.className = 'novo'; cartao.setAttribute('role', 'alertdialog'); cartao.setAttribute('aria-label', 'Atualização disponível')
-  const t = trabalho(); pinta(cartao, h`<div class="lin"><img src="/icones/icone-192.png" alt="" width="52" height="52"><div class="sep"><b>Atualização disponível</b><div class="mu pq">Bom Mix ${nova.versao}</div></div></div><p class="mu">${t || 'Melhorias e correções. Leva poucos segundos.'}</p><button class="b g" data-ja>Atualizar agora</button><button class="b s" data-depois>Mais tarde</button>`)
+  const t = trabalho(); pinta(cartao, h`<div class="lin"><img src="/icones/icone-192.png" alt="" width="52" height="52"><div class="sep"><b>Atualização disponível</b><div class="mu pq">Mega Hortifruti ${nova.versao}</div></div></div><p class="mu">${t || 'Melhorias e correções. Leva poucos segundos.'}</p><button class="b g" data-ja>Atualizar agora</button><button class="b s" data-depois>Mais tarde</button>`)
   document.body.append(cartao); cartao.querySelector('[data-depois]').onclick = () => { espera = Date.now() + 30 * 60e3; mostrar() }; cartao.querySelector('[data-ja]').onclick = aplicar
 }
 async function aplicar() {
   try { guardaSegura.setItem(FEITO, String(Date.now())) } catch { /* sem armazenamento */ }
-  cartao?.remove(); const t = document.createElement('div'); t.className = 'trocando'; t.setAttribute('role', 'alert'); pinta(t, h`${marca}<b>Atualizando…</b><div class="prog"><i></i></div><p>Seu trabalho está guardado. Não feche o app.</p>`); document.body.append(t)
+  cartao?.remove(); const t = document.createElement('div'); t.className = 'trocando'; t.setAttribute('role', 'alert'); pinta(t, h`${marcaGrande}<b>Atualizando…</b><div class="prog"><i></i></div><p>Seu trabalho está guardado. Não feche o app.</p>`); document.body.append(t)
   try { const s = await navigator.serviceWorker?.getRegistration(); await Promise.race([s?.update(), new Promise((r) => setTimeout(r, 2500))]) } catch { /* a página nova vem direto do servidor */ }
   setTimeout(() => location.reload(), 900)
 }
 /** verdadeiro uma vez, logo depois de atualizar */
 export function acabouDeAtualizar() { const t = Number(guardaSegura.getItem(FEITO)); guardaSegura.removeItem(FEITO); return Date.now() - t < 5 * 60e3 }
 export function vigiar(fazendo) { trabalho = fazendo; conferir(); setInterval(conferir, 60e3); setInterval(() => nova && mostrar(), 1500); document.addEventListener('visibilitychange', conferir); for (const e of ['online', 'focus', 'pageshow']) addEventListener(e, conferir) }
-export const avisarAtualizado = (algo) => avisar(`Bom Mix atualizado para a versão ${VERSAO}.${algo ? ' ' + algo : ''}`)
+export const avisarAtualizado = (algo) => avisar(`Mega Hortifruti atualizado para a versão ${VERSAO}.${algo ? ' ' + algo : ''}`)

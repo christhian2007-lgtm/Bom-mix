@@ -1,4 +1,4 @@
-// Endereço fixo do Bom Mix: entrega as telas e repassa /api e /imagem ao servidor. Não guarda chave nenhuma.
+// Endereço fixo do Mega Hortifruti: entrega as telas e repassa /api e /imagem ao servidor. Não guarda chave nenhuma.
 const LENTAS = new Set(['/api/entrar', '/api/mfa', '/api/instalar', '/api/vincular', '/api/autorizar'])
 const json = (o, status) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
 export default {

@@ -1,4 +1,4 @@
-// Bom Mix · demonstração que roda inteira no navegador, com o mesmo motor. Some ao recarregar.
+// Mega Hortifruti · demonstração que roda inteira no navegador, com o mesmo motor. Some ao recarregar.
 import { executar, conferirChegada, Erro } from './nucleo/motor.js'
 import { consultar } from './nucleo/consultas.js'
 import { novoId } from './api.js'

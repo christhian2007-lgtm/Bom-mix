@@ -1,4 +1,4 @@
-// Bom Mix · tudo que sai impresso nasce aqui: uma descrição só, para bobina de 58 e 80 mm, prévia na tela e impressora.
+// Mega Hortifruti · tudo que sai impresso nasce aqui: uma descrição só, para bobina de 58 e 80 mm, prévia na tela e impressora.
 import { METODOS, diaDe, FUSO } from './motor.js'
 import { dvEan } from './balanca.js'
 import { LOGO_CUPOM, LOGO_ETIQUETA } from './logo.js'

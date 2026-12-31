@@ -1,4 +1,4 @@
-// Bom Mix · liga o computador da loja ao online. Sem internet nada para: o que acontece aqui espera na lista e sobe depois.
+// Mega Hortifruti · liga o computador da loja ao online. Sem internet nada para: o que acontece aqui espera na lista e sobe depois.
 //   canonico  = história oficial, na ordem do online (é também uma cópia completa dentro da loja)
 //   pendentes = o que este computador fez e o online ainda não confirmou
 import { executar, Erro } from './public/nucleo/motor.js'
@@ -19,7 +19,7 @@ export function criarSincronia({ db, buscar, credencial, imagem, aoMudar, interv
   const doOnline = (l) => ({ id: l.id, tipo: l.tipo, em: l.em, recebidoEm: l.recebido_em, por: l.por, autorizadoPor: l.autorizado_por ?? undefined, dados: l.dados, sinc: l.sinc === true })
   /** monta o estado do zero: oficial primeiro, pendentes por cima. Pendente que não cabe mais continua guardado: quem decide é o online. */
   let velho = false // o online já usa algo que este programa não conhece
-  const aplica = (estado, l) => { try { executar(estado, l) } catch (e) { velho = true; console.error('Atualize o Bom Mix deste computador:', l.tipo, e.message) } }
+  const aplica = (estado, l) => { try { executar(estado, l) } catch (e) { velho = true; console.error('Atualize o Mega Hortifruti deste computador:', l.tipo, e.message) } }
   function refazer(estado) {
     velho = false; for (const x of P.can.iterate()) aplica(estado, doOnline(JSON.parse(x.linha)))
     for (const x of P.pen.iterate()) try { executar(estado, { ...JSON.parse(x.linha), sinc: true }) } catch (e) { if (!(e instanceof Erro)) console.error('Pendente:', e.message) }
@@ -30,7 +30,7 @@ export function criarSincronia({ db, buscar, credencial, imagem, aoMudar, interv
     const j = await r.json().catch(() => null); if (!r.ok || !j) throw Object.assign(new Error(j?.erro ?? 'O online não respondeu direito.'), { codigo: j?.codigo, rede: r.status >= 500 || !j }); return j
   }
   /** só para testes e para o endereço que a loja digitou: https, sem caminho */
-  const limpaEndereco = (e) => { let u; try { u = new URL(/^https?:/.test(e.trim()) ? e.trim() : 'https://' + e.trim()) } catch { throw new Erro('VALOR_INVALIDO', 'Confira o endereço do Bom Mix online.') } if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Erro('VALOR_INVALIDO', 'O endereço precisa começar com https.'); return u.origin }
+  const limpaEndereco = (e) => { let u; try { u = new URL(/^https?:/.test(e.trim()) ? e.trim() : 'https://' + e.trim()) } catch { throw new Erro('VALOR_INVALIDO', 'Confira o endereço do Mega Hortifruti online.') } if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Erro('VALOR_INVALIDO', 'O endereço precisa começar com https.'); return u.origin }
   async function ligar(endereco, codigo) {
     if (v) throw new Erro('INSTALADO', 'Este computador já está ligado ao online.')
     const e = limpaEndereco(endereco); let r; try { r = await pede('vincular', { endereco: e, codigo, nome: 'Computador da loja' }) } catch (x) { throw new Erro(x.codigo ?? 'ONLINE', x.message) }

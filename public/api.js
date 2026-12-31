@@ -1,4 +1,4 @@
-// Bom Mix · conversa com o servidor + fila local do caixa
+// Mega Hortifruti · conversa com o servidor + fila local do caixa
 export const novoId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join(''))
 const memoria = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 export const guardaSegura = (() => { if (globalThis.BOMMIX_MEMORIA) return memoria(); try { localStorage.setItem('bommix.t', '1'); localStorage.removeItem('bommix.t'); return localStorage } catch { return memoria() } })()

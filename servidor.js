@@ -1,4 +1,4 @@
-// Bom Mix · servidor da loja. Sem dependências: só Node 22.13+ (SQLite embutido).
+// Mega Hortifruti · servidor da loja. Sem dependências: só Node 22.13+ (SQLite embutido).
 //   node servidor.js                 → banco real em dados/bommix.db, só neste computador
 //   node servidor.js --rede          → também abre para celulares no Wi-Fi da loja
 //   node servidor.js --demonstracao  → dados fictícios em dados/demonstracao.db
@@ -21,7 +21,7 @@ import { criarImpressao } from './impressao.js'
 import { sha, novaChave, conferirTotp, novosReservas, limparJpeg } from './seguranca.js'
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url)), PUBLICO = path.join(AQUI, 'public')
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff': 'font/woff' }
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff': 'font/woff' }
 /** operações que o caixa pode guardar sem rede e mandar depois, com a hora e o operador originais */
 const DO_CAIXA = new Set(['caixa.abrir', 'caixa.movimentar', 'caixa.retirado', 'caixa.fechar', 'venda.registrar'])
 const LEITURA_OPERADOR = new Set(['pdv', 'vendas', 'banca'])
@@ -97,7 +97,7 @@ export function criarServidor({ arquivo, demonstracao = false, copias = null, tl
     for (const [k, d] of desafios) if (d.ate < Date.now()) desafios.delete(k)
     const m = S.mfa.get(u.id), id = randomBytes(24).toString('base64url'); desafios.set(id, { u: u.id, ate: Date.now() + 300e3, n: 0 })
     if (m?.ativo) return { mfa: 'codigo', desafio: id }
-    const chave = novaChave(); S.mfaNova.run(u.id, chave); return { mfa: 'cadastrar', desafio: id, chave, link: `otpauth://totp/Bom%20Mix:${encodeURIComponent(u.codigo)}?secret=${chave}&issuer=Bom%20Mix` }
+    const chave = novaChave(); S.mfaNova.run(u.id, chave); return { mfa: 'cadastrar', desafio: id, chave, link: `otpauth://totp/Mega%20Hortifruti:${encodeURIComponent(u.codigo)}?secret=${chave}&issuer=Mega%20Hortifruti` }
   }
   const aparelho = (req) => { const t = req.headers['x-aparelho']; return typeof t === 'string' && t.length >= 32 ? S.ap.get(sha(t)) : null }
   const exigeAparelho = (req) => { if (exigir && req.ap?.situacao !== 'autorizado') throw new Erro('APARELHO', 'Este aparelho não está autorizado como caixa.') }
@@ -299,7 +299,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   if (demo) { const { semear } = await import('./ferramentas/semente.js'); s.db.exec('PRAGMA synchronous=OFF'); for (const c of semear().cmds) s.processar(c); s.db.exec('PRAGMA synchronous=FULL'); for (const u of Object.keys(s.estado().usuarios)) s.gravarPin(u, '123456') }
   s.servidor.on('error', (x) => { console.error(x.code === 'EADDRINUSE' ? `A porta ${porta} já está em uso: o sistema já deve estar aberto.` : x.message); process.exit(1) })
   s.servidor.listen(porta, rede ? '0.0.0.0' : '127.0.0.1', () => {
-    console.log(`\n  Bom Mix Hortifruti ${demo ? '· DEMONSTRAÇÃO (dados fictícios)' : ''}\n\n  Caixa:   ${H}://localhost:${porta}`)
+    console.log(`\n  Mega Hortifruti ${demo ? '· DEMONSTRAÇÃO (dados fictícios)' : ''}\n\n  Caixa:   ${H}://localhost:${porta}`)
     if (rede) for (const i of Object.values(os.networkInterfaces()).flat()) if (i.family === 'IPv4' && !i.internal) console.log(`  Celular: ${H}://${i.address}:${porta}  (mesmo Wi-Fi)`)
     if (demo) console.log('\n  Entrar:  001 administração · 002 gerente · 003 operador · PIN 123456')
     console.log('\n  Deixe esta janela aberta enquanto a loja usa o sistema.\n')

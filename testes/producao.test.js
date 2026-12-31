@@ -53,7 +53,7 @@ test('compra sugerida pede a matéria-prima usada na produção, nunca o process
   const l = consultar(e, 'sugestao', { hoje: HOJE }).linhas; assert.ok(!l.some((x) => ['cortada', 'bandeja'].includes(x.produtoId))); assert.equal(l.find((x) => x.produtoId === 'abobora').futuros[0].qtd, 10000)
   assert.ok(consultar(e, 'producao', { hoje: HOJE }).fichas.find((f) => f.produtoId === 'cortada').sugerido > 0)
 })
-const empresa = { razao: 'Bom Mix Hortifruti Comércio de Alimentos Ltda', cnpj: '11222333000181', endereco: 'Estrada de Teste, 1000, Paciência, Rio de Janeiro, RJ, CEP 23000-000' }
+const empresa = { razao: 'Mega Hortifruti Comércio de Alimentos Ltda', cnpj: '11222333000181', endereco: 'Estrada de Teste, 1000, Paciência, Rio de Janeiro, RJ, CEP 23000-000' }
 const ficha = { insumos: [{ nome: 'Cenoura', qtd: 200 }, { nome: 'Abóbora', qtd: 900 }], ingredientes: '', gluten: 'nao', tempMin: 0, tempMax: 10, conservacao: 'Após aberto, consumir em 1 dia', alergicos: '', pesoG: 300 }, lote = { lote: '0012', em: '2027-01-12T11:05:00Z', validade: '2027-01-15' }
 test('etiqueta traz tudo o que a vigilância pede, sem cortar nem sobrepor', () => {
   const e = { nome: 'Mix de legumes para sopa', peso: '0,850 kg', unitario: 'R$ 12,99/kg', preco: 'R$ 11,04', codigo: '2000030011042', ...dadosProcessado({ empresa, ficha, lote }) }

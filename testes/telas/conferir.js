@@ -25,7 +25,7 @@ function loja(cheia, comeco) {
     faz('compra.receber', { fornecedorId: 'fl', local: 'deposito', itens: [{ produtoId: 'abobora', qtd: 90000, custoCent: 21000 }] })
     faz('ficha.salvar', { produtoId: 'cortada', insumos: [{ produtoId: 'abobora', qtd: 1000 }], rende: 750, extraCent: 50 })
     faz('producao.registrar', { produtoId: 'cortada', de: 'deposito', para: 'loja', qtd: 7500, insumos: [{ produtoId: 'abobora', qtd: 10000 }], extraCent: 500 })
-    faz('config.salvar', { empresa: { razao: 'Bom Mix Comércio de Hortifrutigranjeiros Exemplo Ltda', cnpj: '11222333000181', endereco: 'Estrada Exemplo, 1000, Paciência, Rio de Janeiro, RJ, 23000-000' } })
+    faz('config.salvar', { empresa: { razao: 'Mega Comércio de Hortifrutigranjeiros Exemplo Ltda', cnpj: '11222333000181', endereco: 'Estrada Exemplo, 1000, Paciência, Rio de Janeiro, RJ, 23000-000' } })
     faz('usuario.salvar', { id: 'u-longo', codigo: '004', nome: 'Maria Aparecida dos Santos Nascimento', papel: 'operador', terminais: ['Caixa 1', 'Caixa 2', 'Caixa 3'] })
     faz('calendario.salvar', { dia: '2030-01-20', nome: 'São Sebastião, padroeiro da cidade', tipo: 'feriado', fatorPct: 60 })
   } else faz('usuario.salvar', { id: 'u-adm', codigo: '001', nome: 'Administração', papel: 'admin' })

@@ -1,4 +1,4 @@
-// Bom Mix · peças de segurança do servidor: verificação em duas etapas (TOTP, RFC 6238) e imagem do caixa
+// Mega Hortifruti · peças de segurança do servidor: verificação em duas etapas (TOTP, RFC 6238) e imagem do caixa
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 const A32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'

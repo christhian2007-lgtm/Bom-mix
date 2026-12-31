@@ -38,6 +38,8 @@ export function conferir() {
     if (L >= 375 && cel && e.matches('.rol') && e.scrollWidth > e.clientWidth + 2) diz('tabela não cabe no celular', e, `${e.scrollWidth} em ${e.clientWidth}`)
     if (e.matches('main,dialog,.c,.cesta') && e.scrollWidth > e.clientWidth + 2) diz('conteúdo mais largo que a tela', e, `${e.scrollWidth} em ${e.clientWidth}`)
   }
+  // a logo é desenho, não texto: confere à parte se ela aparece no fundo em que está
+  for (const e of els.filter((e) => e.matches('.marca'))) { let f = [255, 255, 255], grad = false; sobe(e, (p) => { const b = S(p), c = b.backgroundColor.match(/[\d.]+/g).map(Number); if (b.backgroundImage !== 'none') return (grad = true); if ((c[3] ?? 1) > .85) { f = c; return true } return false }); const v = (c) => c.slice(0, 3).reduce((t, x) => t + x, 0) / 3, d = Math.abs(v(S(e).color.match(/[\d.]+/g).map(Number)) - (grad ? 40 : v(f))); if (d < 110) diz('logo apagada no fundo', e, d.toFixed(0)) }
   // a aba escolhida aparece inteira, e em celular comum nenhuma fica escondida
   for (const a of els.filter((e) => e.matches('.abas'))) { const r = a.getBoundingClientRect(), b = a.querySelector('[aria-pressed=true]')?.getBoundingClientRect(); if (b && (b.left < r.left - 2 || b.right > r.right + 2)) diz('aba escolhida escondida', a); if (L >= 375 && a.scrollWidth > a.clientWidth + 2 && a.children.length < 6) diz('abas não cabem', a, `${a.scrollWidth} em ${a.clientWidth}`) }
   // campos lado a lado começam na mesma linha

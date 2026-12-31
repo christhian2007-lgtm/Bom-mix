@@ -1,4 +1,4 @@
-// Bom Mix · publicação gratuita na Cloudflare. Nenhum valor aqui é secreto. Não precisa de comando de build.
+// Mega Hortifruti · publicação gratuita na Cloudflare. Nenhum valor aqui é secreto. Não precisa de comando de build.
 {
   "name": "bom-mix",
   "main": "./cf/worker.js",

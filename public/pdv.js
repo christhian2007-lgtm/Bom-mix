@@ -1,4 +1,4 @@
-// Bom Mix · frente de caixa
+// Mega Hortifruti · frente de caixa
 import { cod, h, $, $$, pinta, R, Q, hora, lerDinheiro, lerQtd, paraCampo, qtdCampo, janela, campo, escolha, avisar, autorizar, imprimir, obriga, ic, marca, quando, reporBanca, artePadrao, confirmarPin, teclado, verDocumento, cel, Qc, NOME_METODO, guardaSegura, guardaJson, fraseSinc } from './base.js'
 import { novoId, Fila } from './api.js'
 import { totalItem, divR, METODOS } from './nucleo/motor.js'

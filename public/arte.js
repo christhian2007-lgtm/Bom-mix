@@ -1,4 +1,4 @@
-// Bom Mix · desenhos dos produtos, feitos em vetor para o próprio app
+// Mega Hortifruti · desenhos dos produtos, feitos em vetor para o próprio app
 import { h } from './base.js'
 const folhinha = '<path d="M31 17c0-6 4-9 10-9 0 6-4 9-10 9z" fill="#3f8a4d"/><path d="M31 19v-6" stroke="#5b3d20" stroke-width="2.4" stroke-linecap="round"/>'
 const redondo = (c, e, t = folhinha) => `<circle cx="32" cy="36" r="19" fill="${c}"/><path d="M45 26a19 19 0 01-26 26 19 19 0 0026-26z" fill="${e}" opacity=".45"/>${t}<ellipse cx="25" cy="29" rx="4.5" ry="3" fill="#fff" opacity=".38" transform="rotate(-35 25 29)"/>`

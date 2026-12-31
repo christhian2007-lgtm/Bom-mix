@@ -1,4 +1,4 @@
-// Bom Mix · leituras e relatórios (nunca alteram o estado)
+// Mega Hortifruti · leituras e relatórios (nunca alteram o estado)
 import { LOCAIS, diaDe, somaDias, diaSemana, divR, esperado, METODOS } from './motor.js'
 
 const lista = (o) => Object.values(o)

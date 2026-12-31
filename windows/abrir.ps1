@@ -10,5 +10,5 @@ if (-not (Ligado)) {
   for ($i = 0; $i -lt 40 -and -not (Ligado); $i++) { Start-Sleep -Milliseconds 500 }
 }
 if ($Tela -eq 'servidor') { exit }
-if (-not (Ligado)) { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("O Bom Mix nao ligou. Veja o arquivo $(Join-Path $base 'erros.log')", 'Bom Mix'); exit 1 }
+if (-not (Ligado)) { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("O Mega Hortifruti nao ligou. Veja o arquivo $(Join-Path $base 'erros.log')", 'Mega Hortifruti'); exit 1 }
 Start-Process $c.navegador @("--app=$url/#$Tela", "--user-data-dir=`"$(Join-Path $base 'janela')`"", '--kiosk-printing', '--no-first-run', '--no-default-browser-check', '--start-maximized')

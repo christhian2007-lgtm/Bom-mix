@@ -1,4 +1,4 @@
-// Bom Mix · motor de regras. Puro (sem rede, sem banco): roda igual no servidor, no caixa e nos testes.
+// Mega Hortifruti · motor de regras. Puro (sem rede, sem banco): roda igual no servidor, no caixa e nos testes.
 // Dinheiro = centavos inteiros. Quantidade = milésimos inteiros (1,250 kg = 1250; 1 unidade = 1000).
 // Toda alteração é um comando com id único. Repetir o mesmo id devolve o mesmo resultado, sem duplicar.
 
@@ -38,7 +38,7 @@ const mapa = () => Object.create(null) // sem herança: id "__proto__" não alca
 export function novoEstado() {
   return {
     versao: 1, seq: 0, comandos: mapa(),
-    config: { loja: 'Bom Mix Hortifruti', endereco: 'Paciência · Rio de Janeiro', empresa: null, fiscal: 'desligado', fechamentoCego: true, pesoDigitado: 'gerente', lojaId: 'loja-1', sangriaGerente: true, horasOffline: 12, aparencia: null, pinCaixa: true, pinRetirar: true, descontoManual: true, tetoDescontoPct: 20, tetoItemPct: 30, precoManual: true, variacaoPrecoPct: 20, limiteDiferencaCent: 1000, logo: null, impressao: {}, etiqueta: { digitosCodigo: 5, conteudo: 'preco' }, orcamentoCompraCent: 0, diasHistorico: 28, limiteDescontoPct: 0 },
+    config: { loja: 'Mega Hortifruti', endereco: 'Paciência · Rio de Janeiro', empresa: null, fiscal: 'desligado', fechamentoCego: true, pesoDigitado: 'gerente', lojaId: 'loja-1', sangriaGerente: true, horasOffline: 12, aparencia: null, pinCaixa: true, pinRetirar: true, descontoManual: true, tetoDescontoPct: 20, tetoItemPct: 30, precoManual: true, variacaoPrecoPct: 20, limiteDiferencaCent: 1000, logo: null, impressao: {}, etiqueta: { digitosCodigo: 5, conteudo: 'preco' }, orcamentoCompraCent: 0, diasHistorico: 28, limiteDescontoPct: 0 },
     usuarios: mapa(), produtos: mapa(), fornecedores: mapa(), pedidos: mapa(), notas: mapa(), recebimentos: mapa(), contas: mapa(),
     saldos: mapa(), movimentos: [], lotes: [], sessoes: mapa(), vendas: mapa(), devolucoes: mapa(), calendario: mapa(), deParaXml: mapa(), fichas: mapa(), producoes: mapa(), pendencias: [],
     cont: { pedido: 0, recebimento: 0, devolucao: 0, sessao: 0, producao: 0, codigo: 0 },

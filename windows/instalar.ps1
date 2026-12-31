@@ -1,4 +1,4 @@
-﻿# Instala o Bom Mix para o usuario atual do Windows. Nao precisa de senha de administrador.
+﻿# Instala o Mega Hortifruti para o usuario atual do Windows. Nao precisa de senha de administrador.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $origem = Split-Path -Parent $PSScriptRoot
@@ -6,7 +6,7 @@ $base = Join-Path $env:LOCALAPPDATA 'BomMix'; $app = Join-Path $base 'app'; $dad
 function Passo($n, $t) { Write-Host ("[{0}/5] {1}" -f $n, $t) -ForegroundColor Green }
 function Serve($exe) { try { $v = & $exe -p 'process.versions.node' 2>$null; if ($v) { return ([version]$v -ge [version]'22.13.0') } } catch { }; return $false }
 try {
-  Write-Host ''; Write-Host '  Bom Mix Hortifruti - instalacao' -ForegroundColor Green; Write-Host ''
+  Write-Host ''; Write-Host '  Mega Hortifruti - instalacao' -ForegroundColor Green; Write-Host ''
   Passo 1 'Parando a versao anterior, se estiver aberta'
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*$app*servidor.js*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   Start-Sleep -Milliseconds 800
@@ -49,12 +49,15 @@ try {
 
   Passo 5 'Criando os icones'
   $sh = New-Object -ComObject WScript.Shell; $ws = Join-Path $env:WINDIR 'System32\wscript.exe'; $vbs = Join-Path $app 'windows\abrir.vbs'; $ico = Join-Path $app 'windows\bommix.ico'
-  $area = [Environment]::GetFolderPath('Desktop'); $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Bom Mix'; New-Item -ItemType Directory -Force $menu | Out-Null
-  foreach ($p in @(@($area, 'Bom Mix - Caixa', 'caixa'), @($area, 'Bom Mix - Gestão', 'inicio'), @($menu, 'Bom Mix - Caixa', 'caixa'), @($menu, 'Bom Mix - Gestão', 'inicio'), @([Environment]::GetFolderPath('Startup'), 'Bom Mix - Servidor', 'servidor'))) {
+  $area = [Environment]::GetFolderPath('Desktop'); $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Mega Hortifruti'; New-Item -ItemType Directory -Force $menu | Out-Null
+  foreach ($p in @(@($area, 'Mega - Caixa', 'caixa'), @($area, 'Mega - Gestão', 'inicio'), @($menu, 'Mega - Caixa', 'caixa'), @($menu, 'Mega - Gestão', 'inicio'), @([Environment]::GetFolderPath('Startup'), 'Mega - Servidor', 'servidor'))) {
     $l = $sh.CreateShortcut((Join-Path $p[0] ($p[1] + '.lnk'))); $l.TargetPath = $ws; $l.Arguments = "`"$vbs`" $($p[2])"; $l.IconLocation = $ico; $l.WorkingDirectory = $app; $l.Save()
   }
-  $l = $sh.CreateShortcut((Join-Path $area 'Bom Mix - Ligar no celular.lnk')); $l.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'; $l.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $app 'windows\celular.ps1')`""; $l.IconLocation = $ico; $l.Save()
-  Write-Host ''; Write-Host '  Pronto! Abrindo o Bom Mix...' -ForegroundColor Green
+  # nome antigo do sistema: tira os atalhos para nao ficarem dois
+  foreach ($x in $area, [Environment]::GetFolderPath('Startup')) { Get-ChildItem $x -Filter 'Bom Mix - *.lnk' -ErrorAction SilentlyContinue | Remove-Item }
+  Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'Bom Mix') -Recurse -Force -ErrorAction SilentlyContinue
+  $l = $sh.CreateShortcut((Join-Path $area 'Mega - Ligar no celular.lnk')); $l.TargetPath = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'; $l.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $app 'windows\celular.ps1')`""; $l.IconLocation = $ico; $l.Save()
+  Write-Host ''; Write-Host '  Pronto! Abrindo o Mega Hortifruti...' -ForegroundColor Green
   Write-Host "  Os dados ficam em $dados"
   Start-Process $ws "`"$vbs`" inicio"
 } catch { Write-Host ''; Write-Host ('  Nao deu certo: ' + $_.Exception.Message) -ForegroundColor Red; Write-Host '  Tire uma foto desta tela.' }

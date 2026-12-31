@@ -1,11 +1,11 @@
-# Cria um endereco HTTPS temporario e gratuito para abrir o Bom Mix no celular (tunel rapido da Cloudflare, sem conta).
+# Cria um endereco HTTPS temporario e gratuito para abrir o Mega Hortifruti no celular (tunel rapido da Cloudflare, sem conta).
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $base = Join-Path $env:LOCALAPPDATA 'BomMix'; $app = Join-Path $base 'app'; $dados = Join-Path $base 'dados'
 $exe = Join-Path $base 'cloudflared.exe'; $log = Join-Path $base 'tunel.log'; $ficha = Join-Path $dados 'endereco.txt'; $t = $null
 try {
-  Write-Host ''; Write-Host '  Bom Mix no celular - endereco temporario' -ForegroundColor Green; Write-Host ''
-  if (-not (Test-Path (Join-Path $base 'instalacao.json'))) { throw 'Instale primeiro com o arquivo Instalar Bom Mix.bat.' }
+  Write-Host ''; Write-Host '  Mega Hortifruti no celular - endereco temporario' -ForegroundColor Green; Write-Host ''
+  if (-not (Test-Path (Join-Path $base 'instalacao.json'))) { throw 'Instale primeiro com o arquivo Instalar Mega.bat.' }
   Write-Host '  Ligando o servidor da loja...'
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $app 'windows\abrir.ps1') -Tela servidor
   $s = Invoke-RestMethod 'http://localhost:3737/api/situacao' -TimeoutSec 5

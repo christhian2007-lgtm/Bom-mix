@@ -1,4 +1,4 @@
-// Bom Mix · liga a balança escolhida ao caixa e reconecta sozinho
+// Mega Hortifruti · liga a balança escolhida ao caixa e reconecta sozinho
 import { MODELOS, Serial, Simulada, Estabilidade, detectar } from './nucleo/balanca.js'
 import { guardaSegura, guardaJson } from './api.js'
 const CH = 'bommix.balanca'

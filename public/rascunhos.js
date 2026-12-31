@@ -1,4 +1,4 @@
-// Bom Mix · guarda o que está sendo digitado, neste aparelho, até salvar. Volta depois de queda, sessão vencida ou atualização.
+// Mega Hortifruti · guarda o que está sendo digitado, neste aparelho, até salvar. Volta depois de queda, sessão vencida ou atualização.
 // Nunca guarda senha, PIN nem arquivo. Some ao salvar, ao descartar ou em 24 horas. Cada pessoa só vê o que é dela.
 import { guardaSegura, guardaJson } from './api.js'
 const K = 'bommix.rascunhos', DIA = 24 * 3600e3, G = guardaSegura
