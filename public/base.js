@@ -1,5 +1,6 @@
 // Mega Hortifruti · peças comuns das telas
 import { LOGO } from './nucleo/logo.js'
+import { ICONES } from './icones.js'
 import { novoId, guardaSegura, guardaJson } from './api.js'
 import * as RA from './rascunhos.js'
 import { diaDe, somaDias } from './nucleo/motor.js'
@@ -30,9 +31,12 @@ export const paraCampo = (c) => (c / 100).toFixed(2).replace('.', ',')
 export const qtdCampo = (q, un) => (un === 'un' ? String(q / 1000) : (q / 1000).toFixed(3).replace('.', ','))
 
 export const Qc = (q, un) => (q / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + '\u00a0' + un
+export const DEDO = matchMedia('(pointer:coarse)').matches
+/** iPhone: o teclado cobre a página em vez de encolher. As janelas sobem para ficar sempre acima dele. */
+if (globalThis.visualViewport) { const v = visualViewport, r = document.documentElement, mede = () => { const tecla = Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)), aberto = innerHeight - v.height > 120 && v.scale < 1.05; r.classList.toggle('tecla', aberto); r.style.setProperty('--tecla', (aberto ? tecla : 0) + 'px'); r.style.setProperty('--visivel', aberto ? Math.round(v.height) + 'px' : '100dvh') }; v.addEventListener('resize', mede); v.addEventListener('scroll', mede) }
+document.addEventListener('focusin', (e) => { if (DEDO && e.target.closest('dialog') && e.target.matches('input,select,textarea')) setTimeout(() => e.target.isConnected && e.target.scrollIntoView({ block: 'nearest' }), 350) })
 export const cel = () => matchMedia('(max-width:800px)').matches
-const I = { soma: 'M12 5v14M5 12h14', extrato: 'M7 4v14M4 7l3-3 3 3M17 20V6M14 17l3 3 3-3', oferta: 'M12 3l2.400 2 3.100-.3.700 3 2.700 1.500-1.200 2.800 1.200 2.800-2.700 1.500-.7 3-3.100-.3L12 21l-2.400-2-3.100.3-.7-3-2.700-1.500 1.200-2.800-1.200-2.800 2.700-1.500.7-3 3.100.3zM9 15l6-6M9.500 9.500h.01M14.500 14.500h.01', dinheiro: 'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6.5 9v.01M17.5 15v.01', tv: 'M3 5h18v12H3zM8 21h8M12 17v4', sino: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4', lupa: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', relogio: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.500 2', grafico: 'M4 4v16h16M8 15l4-5 3 3 5-7', producao: 'M3 10h18l-2 10H5zM7 10c0-3.500 2-6 5-6s5 2.500 5 6M9 14v2M12 14v2M15 14v2', etiqueta: 'M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01', perda: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5', pessoas: 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20c0-3.500 3-5.500 6.500-5.500s6.500 2 6.500 5.500M16 4.500a3.500 3.500 0 010 6.500M18 14.800c2 .7 3.500 2.300 3.500 5.200', impressora: 'M7 9V4h10v5M7 17H4v-8h16v8h-3M7 14h10v6H7z', celular: 'M7 3h10v18H7zM11 18h2', calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', caminhao: 'M3 6h11v10H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z', repor: 'M4 20h16M12 4v11M7 10l5 5 5-5', seta: 'M9 5l7 7-7 7', loja: 'M4 9l1.500-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6', regras: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4', inicio: 'M4 11l8-7 8 7v8a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z', vendas: 'M5 20V10M12 20V4M19 20v-7', comprar: 'M3 5h2l2.4 10.5h10L20 8H6.2M9 20h.01M17 20h.01', estoque: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', mais: 'M5 12h.01M12 12h.01M19 12h.01', caixa: 'M4 9h16v10H4zM7 9V5h10v4M8 14h8', compras: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', fiscal: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', cadastro: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', ajustes: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', cadeado: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3', imagem: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', balanca: 'M4 20h16l-2-9H6zM8 11V7h8v4M12 14v3' }
-export const ic = (n) => h`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`
+export const ic = (n, cheio) => h`<svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${ICONES[cheio ? n + '_' : n] ?? ICONES[n]}"/></svg>`
 const P = (d, x = '') => `<path fill="currentColor" fill-rule="evenodd" ${x} d="${d}"/>`
 const LOGO_SVG = `<svg viewBox="0 0 ${LOGO.w} ${LOGO.h}" role="img" aria-label="Mega Hortifruti"><path class="lg-s" d="${LOGO.s}"/><path fill="#fff" fill-rule="evenodd" d="${LOGO.m}"/>${P(LOGO.t, `transform="translate(${LOGO.tx} ${LOGO.ty})"`)}</svg>`
 /** logo deitada: barras, menu e janelas */
@@ -47,8 +51,8 @@ export function avisar(msg, erro = false) { const a = document.createElement('di
 /** Janela com formulário. aoEnviar recebe (campos, janela). O mesmo id é reusado se a rede falhar no meio: não duplica. */
 export function janela(titulo, corpo, { aoEnviar, largo, aoFechar, rasc } = {}) {
   const d = document.createElement('dialog'); d.className = largo ? 'l' : ''
-  pinta(d, h`<form method="dialog" novalidate><div class="dt"><h2>${titulo}</h2><button type="button" class="x" data-fecha aria-label="Fechar">×</button></div>${corpo}</form>`)
-  d.cmdId = novoId(); document.body.append(d); d.showModal()
+  pinta(d, h`<form method="dialog" novalidate><div class="dt"><h2>${titulo}</h2><button type="button" class="x" data-fecha aria-label="Fechar">${ic('fecha')}</button></div>${corpo}</form>`)
+  d.cmdId = novoId(); d.tabIndex = -1; document.body.append(d); d.showModal()
   d.addEventListener('close', () => { for (const a of $$('.aviso', d)) { a.style.cssText = 'animation:none'; $('#avisos').append(a) } d.remove(); aoFechar?.() }); d.addEventListener('click', (e) => { if (e.target.closest('[data-fecha]')) { ra?.desistiu(); d.close() } }); d.addEventListener('cancel', () => ra?.desistiu())
   const ra = aoEnviar && rasc !== false && (rasc || RA.contexto.atual) ? ligarRascunho(d, titulo, rasc || {}) : null
   d.addEventListener('submit', async (e) => {
@@ -58,7 +62,8 @@ export function janela(titulo, corpo, { aoEnviar, largo, aoFechar, rasc } = {}) 
     ra?.enviando()
     try { if ((await aoEnviar(Object.fromEntries(new FormData(e.target, bt)), d)) !== false) { ra?.salvou(); d.close() } } catch (x) { if (!x.rede) ra?.naoFoi(); avisar(x.message, true) } finally { d.ocupado = false; if (bt) bt.disabled = false }
   })
-  const f = $('[autofocus]', d) ?? $('input:not([type=hidden]),select', d); f?.focus(); f?.select?.()
+  // no celular o foco fica na janela: o teclado só sobe quando a pessoa toca no campo
+  const f = $('[autofocus]', d) ?? $('input:not([type=hidden]),select', d); if (DEDO && f?.inputMode !== 'none') d.focus(); else { f?.focus(); f?.select?.() }
   return d
 }
 /** guarda o que se digita na janela e, se ela não chegou a ser salva, oferece continuar */
@@ -90,12 +95,12 @@ export function confirmarPin(api, acao, titulo, texto) {
   return new Promise((ok, nao) => { let feito = false; const d = janela(titulo, h`<p class="mu">${texto}</p>${pinPad('Confirmar')}`, { aoEnviar: async (c) => { try { const x = await api.confirmar(c.pin, acao); feito = true; ok(x.autorizacao) } catch (x) { limpaPin(d); throw x } }, aoFechar: () => feito || nao(Object.assign(new Error('Confirmação cancelada.'), { cancelado: true })) }); ligaPin(d) })
 }
 /** PIN com bolinhas e teclado, como a tela de bloqueio do celular */
-export const pinPad = (rotulo) => h`<div class="pin"><input name="pin" type="password" inputmode="none" maxlength="6" autocomplete="off" aria-label="PIN de 6 números"><div class="bol" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(() => h`<i></i>`)}</div><div class="tcl">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => h`<button type="button" data-t="${n}">${n}</button>`)}<span></span><button type="button" data-t="0">0</button><button type="button" data-t="x" class="ap" aria-label="Apagar">⌫</button></div><button class="b" hidden>${rotulo}</button></div>`
+export const pinPad = (rotulo) => h`<div class="pin"><input name="pin" type="password" inputmode="none" maxlength="6" autocomplete="off" aria-label="PIN de 6 números"><div class="bol" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(() => h`<i></i>`)}</div><div class="tcl">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => h`<button type="button" data-t="${n}">${n}</button>`)}<span></span><button type="button" data-t="0">0</button><button type="button" data-t="x" class="ap" aria-label="Apagar">${ic('apaga')}</button></div><button class="b" hidden>${rotulo}</button></div>`
 const bolas = (r) => { const i = $('.pin input', r); $$('.bol i', r).forEach((b, n) => b.classList.toggle('on', n < i.value.length)); if (i.value.length === 6) i.form.requestSubmit() }
 export function ligaPin(r) { const i = $('.pin input', r); i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, ''); bolas(r) }); $('.tcl', r).addEventListener('click', (e) => { const t = e.target.closest('[data-t]')?.dataset.t; if (!t) return; i.value = t === 'x' ? i.value.slice(0, -1) : (i.value + t).slice(0, 6); bolas(r) }); if (matchMedia('(pointer:fine)').matches) i.focus() }
 export function limpaPin(r) { const i = $('.pin input', r); if (i) { i.value = ''; bolas(r); $('.pin', r).classList.add('nao'); setTimeout(() => $('.pin', r)?.classList.remove('nao'), 400) } }
 /** teclado de números para peso e dinheiro no celular: digita da direita para a esquerda, sem vírgula */
-export const teclado = () => (matchMedia('(pointer:coarse)').matches ? h`<div class="tcl num">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '00', 0].map((n) => h`<button type="button" data-n="${n}">${n}</button>`)}<button type="button" data-n="x" class="ap" aria-label="Apagar">⌫</button></div>` : '')
+export const teclado = () => (matchMedia('(pointer:coarse)').matches ? h`<div class="tcl num">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '00', 0].map((n) => h`<button type="button" data-n="${n}">${n}</button>`)}<button type="button" data-n="x" class="ap" aria-label="Apagar">${ic('apaga')}</button></div>` : '')
 document.addEventListener('click', (e) => { const b = e.target.closest('.tcl.num [data-n]'); if (!b) return; const i = $('[data-casas]', b.closest('form')); if (!i) return; const c = Number(i.dataset.casas); let d = i.dataset.novo ? i.value.replace(/\D/g, '').replace(/^0+/, '') : ''; i.dataset.novo = 1; d = b.dataset.n === 'x' ? d.slice(0, -1) : (d + b.dataset.n).replace(/^0+/, '').slice(0, 8); d = d.padStart(c + 1, '0'); i.value = d.slice(0, -c) + ',' + d.slice(-c); i.dispatchEvent(new Event('input', { bubbles: true })) })
 /** depósito → banca. Usada no caixa e na retaguarda. */
 export async function reporBanca(api, pronto) {

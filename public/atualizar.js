@@ -15,10 +15,17 @@ function mostrar() {
   const t = trabalho(); pinta(cartao, h`<div class="lin"><img src="/icones/icone-192.png" alt="" width="52" height="52"><div class="sep"><b>Atualização disponível</b><div class="mu pq">Mega Hortifruti ${nova.versao}</div></div></div><p class="mu">${t || 'Melhorias e correções. Leva poucos segundos.'}</p><button class="b g" data-ja>Atualizar agora</button><button class="b s" data-depois>Mais tarde</button>`)
   document.body.append(cartao); cartao.querySelector('[data-depois]').onclick = () => { espera = Date.now() + 30 * 60e3; mostrar() }; cartao.querySelector('[data-ja]').onclick = aplicar
 }
+async function baixar() {
+  const s = await navigator.serviceWorker?.getRegistration(); if (!s) return false
+  await s.update(); const n = s.installing ?? s.waiting; if (n) await new Promise((ok, nao) => { const v = () => n.state === 'activated' ? ok() : n.state === 'redundant' && nao(new Error('não instalou')); n.addEventListener('statechange', v); v() })
+  const r = await caches.match('/versao.js'); return !!r && !!nova && (await r.text()).includes(nova.conjunto)
+}
 async function aplicar() {
   try { guardaSegura.setItem(FEITO, String(Date.now())) } catch { /* sem armazenamento */ }
   cartao?.remove(); const t = document.createElement('div'); t.className = 'trocando'; t.setAttribute('role', 'alert'); pinta(t, h`${marcaGrande}<b>Atualizando…</b><div class="prog"><i></i></div><p>Seu trabalho está guardado. Não feche o app.</p>`); document.body.append(t)
-  try { const s = await navigator.serviceWorker?.getRegistration(); await Promise.race([s?.update(), new Promise((r) => setTimeout(r, 2500))]) } catch { /* a página nova vem direto do servidor */ }
+  // espera o conjunto novo ficar inteiro no aparelho; se não der, limpa o antigo e a página vem direto do servidor
+  const trocou = await Promise.race([baixar(), new Promise((r) => setTimeout(r, 15e3))]).catch(() => false)
+  if (!trocou) try { for (const k of await caches.keys()) await caches.delete(k) } catch { /* sem cache */ }
   setTimeout(() => location.reload(), 900)
 }
 /** verdadeiro uma vez, logo depois de atualizar */

@@ -6,7 +6,7 @@ import { abrirRetaguarda, retomar } from './retaguarda.js'
 import * as RA from './rascunhos.js'
 import { vigiar, acabouDeAtualizar, avisarAtualizado } from './atualizar.js'
 import { balanca } from './gestor-balanca.js'
-const api = globalThis.BOMMIX_API ?? new ApiServidor(), app = $('#app'); let instalar = false, email = '', falhou = '', demo = !!api.demo
+const api = globalThis.BOMMIX_API ?? new ApiServidor(), app = $('#app'); let casa = null, instalar = false, email = '', falhou = '', demo = !!api.demo
 if (api.demo) balanca.salvar({ simulador: true })
 api.aoPerderSessao = () => { ofereceu = false; rota() }
 let ofereceu = false, atualizou = false
@@ -25,8 +25,9 @@ async function rota() {
   if (!api.eu) return entrar()
   const r = location.hash.slice(1) || (api.eu.papel === 'operador' ? 'caixa' : 'inicio')
   if (r === 'sair') { await api.sair(); history.replaceState(null, '', '#entrar'); return entrar() }
-  const el = pinta(app, h`${demo ? h`<div class="demo">Demonstração com dados fictícios</div>` : ''}<div style="height:${demo ? 'calc(100% - 28px)' : '100%'}"></div>`).lastElementChild
-  scrollTo(0, 0); RA.contexto.dono = api.eu.id
+  const el = r !== 'caixa' && casa?.isConnected && casa.dono === api.eu.id ? casa : pinta(app, h`${demo ? h`<div class="demo">Demonstração com dados fictícios</div>` : ''}<div style="height:${demo ? 'calc(100% - 28px)' : '100%'}"></div>`).lastElementChild
+  el.dono = api.eu.id; casa = r === 'caixa' ? null : el
+  RA.contexto.dono = api.eu.id
   try { if (r === 'caixa') await abrirPdv(el, api); else if (api.eu.papel === 'operador' && r !== 'balanca') location.hash = '#caixa'; else await abrirRetaguarda(el, api, r); if (api.eu && el.isConnected) oferecer(r) }
   catch (x) { if (api.eu) pinta(el, h`<div class="ent"><div class="c pilha"><h2>Não foi possível abrir</h2><p class="mu">${x.message}</p><a class="b" href="">Tentar de novo</a></div></div>`) }
 }
@@ -62,7 +63,11 @@ function segunda(r) {
 }
 addEventListener('hashchange', rota)
 if (api.nuvem) pinta(app, h`<div class="ent"><div class="pilha" style="text-align:center">${marca}<p class="mu">Abrindo…</p></div></div>`)
-try { const s = await api.situacao(); instalar = s.instalar; demo = s.demonstracao; email = s.email ?? '' } catch (x) { if (api.nuvem) falhou = x.message /* no sistema instalado, abre do cache */ }
-if (!api.demo && !api.nuvem && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
+// tudo que aparece na primeira tela (letras, desenhos e mascote) chega junto, com a abertura na frente
+const junto = Promise.race([Promise.all([400, 600, 700].map((n) => document.fonts?.load(`${n} 16px Inter`)).concat(['/icones/produtos.webp', '/icones/mascote.webp'].map((u) => { const i = new Image(); i.src = u; return i.decode() }))).catch(() => {}), new Promise((r) => setTimeout(r, 2500))])
+// celular que já entrou alguma vez não espera o servidor para mostrar a tela
+if (!api.demo && !api.nuvem && api.online && guardaSegura.getItem('bommix.ultimo')) api.situacao().catch(() => {})
+else try { const s = await api.situacao(); instalar = s.instalar; demo = s.demonstracao; email = s.email ?? '' } catch (x) { if (api.nuvem) falhou = x.message /* no sistema instalado, abre do cache */ }
+if (!api.demo && !api.nuvem && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {})
 if (!api.demo && !api.nuvem) { atualizou = acabouDeAtualizar(); if (atualizou) RA.contexto.auto = 'venda'; vigiar(() => { const v = vendaAberta(), n = RA.doDono().filter((x) => !x.fechou).length; return v ? 'A venda aberta fica guardada e volta sozinha.' : n ? 'O que você digitou fica guardado e volta depois.' : '' }) }
-rota()
+await junto; rota()
