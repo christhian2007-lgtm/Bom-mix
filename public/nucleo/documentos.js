@@ -28,9 +28,10 @@ const D = {
   venda(p, e, id) {
     const v = e.vendas[id]; if (!v) throw new Error('Venda não encontrada.')
     cab(p, e, 'CUPOM NÃO FISCAL')
-    for (const i of v.itens) { p.t(i.nome); p.p(` ${quantia(i.qtd, i.unidade)} x ${reais(i.precoCent)}`, reais(i.brutoCent)); if (i.descontoCent) p.p(' desconto', '-' + reais(i.descontoCent)) }
+    for (const i of v.itens) { p.t(i.nome); p.p(` ${quantia(i.qtd, i.unidade)} x ${reais(i.precoCent)}`, reais(i.brutoCent)); if (i.precoCheioCent) p.t(` promoção: de ${reais(i.precoCheioCent)}`); if (i.descontoCent) p.p(' desconto', '-' + reais(i.descontoCent)) }
     p.r(); if (v.descontoCent) p.p('Subtotal', reais(v.brutoCent)).p('Desconto', '-' + reais(v.descontoCent))
-    p.p('TOTAL', reais(v.totalCent), { n: 1, g: 1 }); for (const x of v.pagamentos) p.p(NM[x.metodo], reais(x.valorCent)); if (v.trocoCent) p.p('Troco', reais(v.trocoCent))
+    const eco = v.itens.reduce((t, i) => t + (i.precoCheioCent ? Math.max(0, Math.round((i.qtd * i.precoCheioCent) / 1000) - i.brutoCent) : 0), 0)
+    p.p('TOTAL', reais(v.totalCent), { n: 1, g: 1 }); if (eco) p.p('Você economizou', reais(eco)); for (const x of v.pagamentos) p.p(NM[x.metodo], reais(x.valorCent)); if (v.trocoCent) p.p('Troco', reais(v.trocoCent))
     p.r().p('Venda ' + v.numero, hora(v.em)); p.t('Operador: ' + quem(e, v.por)); if (!p.eco) p.b().t('Obrigado pela preferência', { al: 'c' })
   },
   abertura(p, e, id) { const s = e.sessoes[id]; if (!s) throw new Error('Caixa não encontrado.'); cab(p, e, 'ABERTURA DE CAIXA'); p.p(s.terminal, 'nº ' + s.numero).p('Aberto em', hora(s.abertoEm)).t('Operador: ' + quem(e, s.abertoPor)).p('Fundo de troco', reais(s.fundoCent), { n: 1, g: 1 }); assina(p, 'Operador') },

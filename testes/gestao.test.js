@@ -59,3 +59,35 @@ test('concorrente guarda o último preço de cada loja; TV nunca leva custo', ()
   const { faz, ve } = loja(); faz('concorrente.anotar', { produtoId: 'tom', loja: 'Mercado A', precoCent: 900 }); faz('concorrente.anotar', { produtoId: 'tom', loja: 'mercado a', precoCent: 850 }); faz('concorrente.anotar', { produtoId: 'tom', loja: 'Feira', precoCent: 950 })
   const t = ve('concorrencia')[0]; assert.equal(t.id, 'tom'); assert.equal(t.menorCent, 850); assert.equal(t.notas.length, 2); assert.doesNotMatch(JSON.stringify(ve('tv')), /custo|margem/i)
 })
+test('promoção rápida: vale só no período e nos dias, caixa sem rede tem tolerância, histórico e cupom certos', async () => {
+  const { conferirPrecos, promoEm } = await import('../public/nucleo/motor.js'), { montar } = await import('../public/nucleo/documentos.js')
+  const { e, faz, recusa, ve } = loja(), it = (precoCent) => [{ produtoId: 'tom', precoCent }]; const Q = '2026-12-09' // quarta
+  recusa('PROMO_PRECO', 'promocao.criar', { de: Q, ate: Q, itens: it(1000) }, Q + 'T12:00:00Z'); recusa('SEM_ITENS', 'promocao.criar', { de: Q, ate: Q, itens: [] }, Q + 'T12:00:00Z'); recusa('VALOR_INVALIDO', 'promocao.criar', { de: '2026-12-01', ate: '2026-12-02', itens: it(500) }, Q + 'T12:00:00Z'); recusa('VALOR_INVALIDO', 'promocao.criar', { de: Q, ate: Q, semana: [1], itens: it(500) }, Q + 'T12:00:00Z'); recusa('SEM_PERMISSAO', 'promocao.criar', { de: Q, ate: Q, itens: it(500) }, Q + 'T12:00:00Z', 'op')
+  faz('promocao.criar', { id: 'qua', nome: 'Quarta', de: Q, ate: '2026-12-31', semana: [3], itens: it(700) }, Q + 'T12:00:00Z'); const l = Object.values(e.promocoes), em = (d, h = '15:00') => `${d}T${h}:00Z`
+  assert.equal(promoEm(l, 'tom', em(Q)).precoCent, 700); assert.equal(promoEm(l, 'tom', em('2026-12-10')), null); assert.equal(promoEm(l, 'tom', em('2026-12-16')).precoCent, 700); assert.equal(promoEm(l, 'alf', em(Q)), null)
+  assert.equal(promoEm(l, 'tom', em('2026-12-10', '02:59')).precoCent, 700); assert.equal(promoEm(l, 'tom', em('2026-12-10', '03:00')), null) // vira à meia-noite do Rio
+  faz('compra.receber', { fornecedorId: 'f', itens: [{ produtoId: 'tom', qtd: 50000, custoCent: 20000 }] }, em(Q, '12:30')); faz('caixa.abrir', { id: 'sess', terminal: 'Caixa 1', fundoCent: 0 }, em(Q, '12:40'))
+  const venda = (id, precoCent, qd, x = {}) => ({ id, tipo: 'venda.registrar', em: qd, por: 'op', dados: { v: 2, id, numero: id, sessaoId: 'sess', itens: [{ produtoId: 'tom', qtd: 2000, precoCent, origemPeso: 'balanca', ...x }], pagamentos: [{ metodo: 'pix', valorCent: 2 * precoCent }] } }), passa = (v) => conferirPrecos(e, v, false), barra = (v) => assert.throws(() => passa(v), (y) => y.codigo === 'PRECO_NAO_AUTORIZADO')
+  passa(venda('venda-001', 700, em(Q))); barra(venda('venda-002', 699, em(Q))); passa(venda('venda-003', 1000, em(Q))); passa(venda('venda-004', 700, em('2026-12-10', '05:00'))); barra(venda('venda-005', 700, em('2026-12-11', '20:00')))
+  executar(e, venda('venda-001', 700, em(Q))); const i = e.vendas['venda-001'].itens[0]; assert.deepEqual([i.promocaoId, i.precoCheioCent, i.totalCent], ['qua', 1000, 1400]); assert.equal(e.pendencias.length, 0)
+  const cupom = montar('venda', e, 'venda-001', {}).linhas.map((x) => x.s ?? '').join('\n'); assert.match(cupom, /promoção: de R?\$?\s?10,00/); assert.match(cupom, /economizou.*6,00/)
+  executar(e, venda('venda-003', 1000, em(Q))); assert.equal(e.vendas['venda-003'].itens[0].promocaoId, undefined)
+  const r = ve('promocoes', { hoje: Q })[0]; assert.deepEqual([r.estado, r.hojeVale, r.itens[0].vendidoQtd, r.itens[0].vendidoCent, r.itens[0].sobrouCent], ['agora', true, 2000, 1400, 600]); assert.equal(ve('promocoes', { hoje: '2026-12-10' })[0].hojeVale, false)
+  faz('promocao.encerrar', { promocaoId: 'qua' }, em(Q, '16:00')); assert.equal(promoEm(Object.values(e.promocoes), 'tom', em(Q, '16:01')), null); assert.equal(promoEm(Object.values(e.promocoes), 'tom', em(Q, '15:59')).precoCent, 700); recusa('PROMO_ENCERRADA', 'promocao.encerrar', { promocaoId: 'qua' }, em(Q, '17:00')); assert.equal(e.produtos.tom.precoCent, 1000)
+})
+test('despesa já paga entra de uma vez, extrato fecha com o dinheiro e nada fica pela metade', () => {
+  const { e, faz, recusa, ve } = loja(); faz('caixa.abrir', { id: 'sess', terminal: 'Caixa 1', fundoCent: 5000 })
+  faz('conta.salvar', { id: 'mesa', tipo: 'pagar', descricao: 'Mesa expositora', categoria: 'Móveis e equipamentos', valorCent: 85000, vence: '2026-12-10', paga: { forma: 'pix', dia: '2026-12-10' } }); assert.equal(e.contas.mesa.situacao, 'paga')
+  faz('conta.salvar', { id: 'gelo', tipo: 'pagar', descricao: 'Gelo', categoria: 'Outras despesas', valorCent: 1500, vence: '2026-12-10', paga: { forma: 'caixa', sessaoId: 'sess' } }); assert.equal(e.sessoes.sess.movs[0].valorCent, 1500)
+  recusa('CAIXA_NAO_ENCONTRADO', 'conta.salvar', { id: 'ruim', tipo: 'pagar', descricao: 'x', categoria: 'Energia', valorCent: 100, vence: '2026-12-10', paga: { forma: 'caixa', sessaoId: 'nao' } }); assert.equal(e.contas.ruim, undefined); recusa('VALOR_INVALIDO', 'conta.salvar', { tipo: 'pagar', descricao: 'x', categoria: 'Energia', valorCent: 1000, vence: '2026-12-10', como: 'parcela', vezes: 2, paga: { forma: 'pix' } })
+  faz('compra.receber', { fornecedorId: 'f', itens: [{ produtoId: 'tom', qtd: 10000, custoCent: 4000 }], pagamento: { forma: 'pix' } })
+  faz('venda.registrar', { id: 'v', numero: '1', sessaoId: 'sess', itens: [{ produtoId: 'tom', qtd: 5000, precoCent: 1000 }], pagamentos: [{ metodo: 'dinheiro', valorCent: 3000 }, { metodo: 'pix', valorCent: 2500 }] })
+  const d = ve('dinheiro', { de: '2026-12-10', ate: '2026-12-10' }); assert.deepEqual([d.entraCent, d.saiCent, d.saldoCent], [5000, 90500, -85500]); assert.equal(d.porCategoria[0].nome, 'Móveis e equipamentos'); assert.equal(d.linhas.filter((l) => l.entra).length, 2)
+  const r = ve('resultado', { de: '2026-12-01', ate: '2026-12-31' }); assert.equal(r.despesasCent, 1500); assert.equal(r.foraCent, 85000)
+})
+test('curva ABC: 20% que mais vendem, 70% do meio, 10% que menos vendem, por valor ou quantidade', () => {
+  const { faz, ve } = loja(); faz('caixa.abrir', { id: 'sess', terminal: 'Caixa 1', fundoCent: 0 })
+  for (let i = 1; i <= 10; i++) { faz('produto.salvar', { id: 'p' + i, nome: 'Produto ' + i, unidade: 'un', precoCent: i * 100 }); faz('venda.registrar', { id: 'v' + i, numero: String(i), sessaoId: 'sess', itens: [{ produtoId: 'p' + i, qtd: (11 - i) ** 3 * 1000, precoCent: i * 100 }], pagamentos: [{ metodo: 'pix', valorCent: (11 - i) ** 3 * i * 100 }] }) }
+  const q = (por) => { const { abc } = ve('indicadores', { de: '2026-12-10', ate: '2026-12-10', por }); return ['A', 'B', 'C'].map((k) => abc.filter((x) => x.classe === k).map((x) => x.produtoId)) }
+  const v = q('valor'), n = q('qtd'); assert.deepEqual(v.map((x) => x.length), [2, 7, 1]); assert.deepEqual(n[0], ['p1', 'p2']); assert.deepEqual(n[2], ['p10']); assert.deepEqual(v[0], ['p3', 'p2'])
+})

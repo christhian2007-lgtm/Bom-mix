@@ -1,7 +1,7 @@
 // Mega Hortifruti · frente de caixa
 import { cod, h, $, $$, pinta, R, Q, hora, lerDinheiro, lerQtd, paraCampo, qtdCampo, janela, campo, escolha, avisar, autorizar, imprimir, obriga, ic, marca, quando, reporBanca, artePadrao, confirmarPin, teclado, verDocumento, cel, Qc, NOME_METODO, guardaSegura, guardaJson, fraseSinc } from './base.js'
 import { novoId, Fila } from './api.js'
-import { totalItem, divR, METODOS } from './nucleo/motor.js'
+import { totalItem, divR, METODOS, promoEm } from './nucleo/motor.js'
 import { lerEtiqueta } from './nucleo/balanca.js'
 import { montar } from './nucleo/documentos.js'
 import { pluInterno } from './nucleo/balanca.js'
@@ -21,9 +21,11 @@ const guardar = () => { v.em = new Date().toISOString(); G.set('rascunho', v) }
 export function obterFila(a) { if (!fila) { fila = new Fila({ enviar: (it) => a.enviar(it), aoMudar: () => { if (raiz?.isConnected) topo() } }); setInterval(() => fila.itens.length && a.eu && fila.processar(), 4000) } return fila }
 function mandar(tipo, dados, autorizacao) { const cmd = { id: novoId(), tipo, em: new Date().toISOString(), por: api.eu.id, dados }; fila.por({ cmd, autorizacao }); fila.processar().then(() => { if (!fila.itens.length) atualizar() }); return cmd.id }
 
+/** põe o preço de promoção nos produtos, pelo relógio do caixa: começa e termina na hora certa mesmo sem internet */
+function promover() { const l = base?.promocoes ?? [], t = new Date().toISOString(); for (const p of base?.produtos ?? []) { const cheio = p.cheioCent ?? p.precoCent, x = promoEm(l, p.id, t); if (x && x.precoCent < cheio) Object.assign(p, { cheioCent: cheio, precoCent: x.precoCent, promo: x.nome || 'Promoção' }); else { p.precoCent = cheio; delete p.cheioCent; delete p.promo } } }
 async function atualizar() {
   try { const b = await api.consultar('pdv', { terminal: term() }); base = b; G.set('base', b); if (!fila.itens.length) { sessao = b.sessao; G.set('sessao', sessao) } } catch (x) { if (!x.rede) throw x }
-  verImpressoes(); if (raiz?.isConnected) { topo(); rapidos() }
+  promover(); verImpressoes(); if (raiz?.isConnected) { topo(); rapidos() }
 }
 let semPapel = []
 const minhaImp = () => base?.config.impressao?.[term()] ?? {}
@@ -84,14 +86,14 @@ const topo = () => { const t = $('.cx-t', raiz); if (!t) return; lado()
   pinta(t, h`${marca}<span class="quem"><b>${term()}</b><span>${base.config.endereco.split(' · ')[0]}</span><span>${api.eu.nome}</span></span><span class="sep"></span><span class="sel ok esc">Caixa aberto</span>${chips}<a class="b s m" href="${sairPara()}">Sair</a>`) }
 const rapidos = () => { const el = $('.rap', raiz); if (!el) return
   const ps = base.produtos.slice().sort((a, b) => a.plu - b.plu)
-  if (!cel()) return void pinta(el, ps.slice(0, 8).map((p) => h`<button data-a="prod" data-id="${p.id}" class="${sel?.p.id === p.id ? 'on' : ''}">${arte(p.nome)}<span><b>${p.nome}</b><small>${R(p.precoCent)}/${p.unidade}</small></span></button>`))
+  if (!cel()) return void pinta(el, ps.slice(0, 8).map((p) => h`<button data-a="prod" data-id="${p.id}" class="${sel?.p.id === p.id ? 'on' : ''}">${arte(p.nome)}<span><b>${p.nome}</b><small class="${p.promo ? 'pro' : ''}">${R(p.precoCent)}/${p.unidade}${p.promo ? h` <s>${R(p.cheioCent)}</s>` : ''}</small></span></button>`))
   const cs = [...new Set(ps.map((p) => p.categoria))]; pinta($('.cats', raiz), cs.length > 1 ? ['', ...cs].map((x) => h`<button data-a="cat" data-c="${x}" aria-pressed="${String(filtro === x)}">${x || 'Tudo'}</button>`) : '')
   const na = {}; for (const i of v.itens) na[i.produtoId] = (na[i.produtoId] ?? 0) + i.qtd
-  pinta(el, ps.length ? ps.filter((p) => !filtro || p.categoria === filtro).map((p) => h`<button data-a="prod" data-id="${p.id}" class="${sel?.p.id === p.id ? 'on' : ''}">${na[p.id] ? h`<em>${Qc(na[p.id], p.unidade)}</em>` : ''}${arte(p.nome)}<b>${p.nome}</b><small><strong>${R(p.precoCent)}</strong>/${p.unidade}</small></button>`) : h`<div class="nada-app">${arte('Tomate')}<b>Nenhum produto ainda</b><p>Cadastre o que você vende para aparecer aqui.</p><a class="b" href="#produtos">Cadastrar produtos</a></div>`) }
+  pinta(el, ps.length ? ps.filter((p) => !filtro || p.categoria === filtro).map((p) => h`<button data-a="prod" data-id="${p.id}" class="${sel?.p.id === p.id ? 'on' : ''}">${na[p.id] ? h`<em>${Qc(na[p.id], p.unidade)}</em>` : ''}${arte(p.nome)}<b>${p.nome}</b><small><strong class="${p.promo ? 'pro' : ''}">${R(p.precoCent)}</strong>/${p.unidade}</small>${p.promo ? h`<i class="of">Promoção</i>` : ''}</button>`) : h`<div class="nada-app">${arte('Tomate')}<b>Nenhum produto ainda</b><p>Cadastre o que você vende para aparecer aqui.</p><a class="b" href="#produtos">Cadastrar produtos</a></div>`) }
 const lista = () => {
   const el = $('.its', raiz); if (!el) return
   let ac = 0, dado = 0; const desc = v.itens.map((i) => { ac += i.totalCent; const ate = v.descontoCent ? divR(v.descontoCent * ac, bruto()) : 0, d = ate - dado; dado = ate; return d })
-  pinta(el, v.itens.length ? v.itens.map((i, n) => h`<div class="it"><span class="plu">${n + 1}</span><b>${i.nome}${i.precoManual ? h` <span class="sel at">preço alterado</span>` : ''}</b><span class="n q">${Q(i.qtd, i.unidade)}</span><button class="n p" data-a="preco" data-n="${n}" title="Mudar preço">${R(i.precoCent)}</button><span class="n d">${desc[n] ? '−' + R(desc[n]) : '—'}</span><strong class="n">${R(i.totalCent - desc[n])}</strong><button class="x" data-a="tirar" data-n="${n}" aria-label="Tirar ${i.nome}">×</button></div>`) : h`<div class="vazio">Escolha o produto e coloque no prato. O peso entra sozinho.</div>`)
+  pinta(el, v.itens.length ? v.itens.map((i, n) => h`<div class="it"><span class="plu">${n + 1}</span><b>${i.nome}${i.precoManual ? h` <span class="sel at">preço alterado</span>` : i.promo ? h` <span class="sel pro">promoção</span>` : ''}</b><span class="n q">${Q(i.qtd, i.unidade)}</span><button class="n p" data-a="preco" data-n="${n}" title="Mudar preço">${R(i.precoCent)}</button><span class="n d">${desc[n] ? '−' + R(desc[n]) : '—'}</span><strong class="n">${R(i.totalCent - desc[n])}</strong><button class="x" data-a="tirar" data-n="${n}" aria-label="Tirar ${i.nome}">×</button></div>`) : h`<div class="vazio">Escolha o produto e coloque no prato. O peso entra sozinho.</div>`)
   el.scrollTop = el.scrollHeight
   pinta($('.tot', raiz), h`<span class="mu">Total · ${v.itens.length} ${v.itens.length === 1 ? 'item' : 'itens'}${v.descontoCent ? h` · desconto ${R(v.descontoCent)}` : ''}</span><strong>${R(total())}</strong>`)
   const bar = $('.barra', raiz); if (bar) { bar.hidden = !v.itens.length; pinta(bar, h`<span class="qt">${v.itens.length}</span><span>Ver cesta</span><b>${R(total())}</b>`); if (!v.itens.length) $('.folha', raiz).classList.remove('on') }
@@ -122,7 +124,7 @@ function tentarPeso() {
 }
 function por(p, qtd, origemPeso, totalCent) {
   const cheio = totalCent ?? totalItem(qtd, p.precoCent); if (!cheio) return avisar('O peso é baixo demais para gerar valor.', true)
-  v.itens.push({ produtoId: p.id, nome: p.nome, unidade: p.unidade, precoCent: p.precoCent, qtd, origemPeso, totalCent: cheio }); v.descontoCent = 0
+  v.itens.push({ produtoId: p.id, nome: p.nome, unidade: p.unidade, precoCent: p.precoCent, qtd, origemPeso, totalCent: cheio, ...(p.promo && { promo: p.promo, cheioCent: p.cheioCent }) }); v.descontoCent = 0
   sel = null; guardar(); limpar(); lista(); visor(); rapidos()
 }
 const limpar = () => { const c = $('#cod', raiz); if (c) { c.value = ''; if (matchMedia('(pointer:fine)').matches) c.focus() } sug = []; $('.sug', raiz)?.setAttribute('hidden', '') }
@@ -134,7 +136,7 @@ function escolher(p, vezes = 1) {
 function buscar(t) {
   t = t.replace(/^\d+\*/, '').trim(); const b = semAcento(t), num = /^\d+$/.test(t)
   sug = !t ? [] : base.produtos.filter((p) => (num ? Number(p.plu) === Number(t) || p.plu.startsWith(t) || p.barras === t : semAcento(p.nome).split(/\s+/).some((x) => x.startsWith(b)) || semAcento(p.nome).includes(b))).sort((x, y) => (num ? (Number(y.plu) === Number(t)) - (Number(x.plu) === Number(t)) : semAcento(y.nome).startsWith(b) - semAcento(x.nome).startsWith(b))).slice(0, 6)
-  sugN = 0; const u = $('.sug', raiz); u.hidden = !sug.length; pinta(u, sug.map((p, i) => h`<li data-a="prod" data-id="${p.id}" class="${i === sugN ? 'on' : ''}"><span class="plu">${cod(p.plu)}</span><span>${p.nome}</span><b>${R(p.precoCent)}/${p.unidade}</b></li>`))
+  sugN = 0; const u = $('.sug', raiz); u.hidden = !sug.length; pinta(u, sug.map((p, i) => h`<li data-a="prod" data-id="${p.id}" class="${i === sugN ? 'on' : ''}"><span class="plu">${cod(p.plu)}</span><span>${p.nome}</span><b class="${p.promo ? 'pro' : ''}">${R(p.precoCent)}/${p.unidade}</b></li>`))
 }
 function teclaBusca(e) {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!sug.length) return; sugN = (sugN + (e.key === 'ArrowDown' ? 1 : sug.length - 1)) % sug.length; $$('.sug li', raiz).forEach((l, i) => l.classList.toggle('on', i === sugN)) }
