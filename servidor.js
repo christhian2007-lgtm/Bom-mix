@@ -243,7 +243,7 @@ export function criarServidor({ arquivo, demonstracao = false, copias = null, tl
     if (tls) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     const host = (req.headers.host ?? '').replace(/:\d+$/, '')
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer')
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)) }
     try {
       if (!/^(localhost|\[::1\]|\d+\.\d+\.\d+\.\d+)$/.test(host) && !(host === externo() && (tls || req.headers['x-forwarded-proto'] === 'https'))) return json(421, { erro: 'Endereço não permitido.' })
