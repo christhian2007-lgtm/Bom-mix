@@ -1,140 +1,166 @@
 // Mega Hortifruti · cartazes e encartes: cada um é desenhado numa tela (canvas), que serve igual para imprimir e para mandar.
-// O preço vem sempre do cadastro ou da promoção: o cartaz nunca mostra um valor que o caixa não cobra.
+// A estrela é a foto que a pessoa escolheu. O preço vem sempre do cadastro ou da promoção: o cartaz nunca mostra um valor que o caixa não cobra.
 import { h, $, $$, pinta, R, hoje, janela, avisar, ic, lerDinheiro, imprimirFolhas } from './base.js'
-import { guardadas, janelaFoto, tela } from './fotos.js'
-import { numArte, arte } from './arte.js'
+import { guardaSegura, guardaJson } from './api.js'
+import { guardadas, guarda, janelaFoto, tela } from './fotos.js'
+import { arte } from './arte.js'
 import { LOGO } from './nucleo/logo.js'
 
 // ------------------------------------------------------------------ desenho
-const ESC = '#00301a', LIMA = '#a6f400'
-// f: fundo · tit: título (cor, contorno) · pe: cor da letra do rodapé · peF: faixa do rodapé · enf: desenhos ao lado do título · auto: título que combina com a data
+const ESC = '#00301a', LIMA = '#a6f400', TIT = 'Montserrat', TOPO = '#topo'
+// f: enfeite do topo · g: cores do topo · tit: cores da letra (de cima, de baixo) · ext: lado 3D da letra · palco: fundo onde a foto aparece (centro, borda) · nome · p: etiqueta de preço (de cima, de baixo) · pt: reais · pc: centavos · pe: rodapé · auto: título da data
 export const TEMAS = {
-  onca: { nome: 'Pele de onça', f: 'pele', tit: LIMA, nomeP: '#fff', painel: LIMA, pe: '#fff', peF: '#001a0d', fio: LIMA, cartao: '#fff' },
-  claro: { nome: 'Mega claro', f: 'liso', base: '#fff', faixa: 'pele', tit: LIMA, nomeP: ESC, painel: ESC, cent: LIMA, pe: ESC, cartao: '#f0f6ea' },
-  feira: { nome: 'Dia de feira', f: 'feira', base: '#fff6df', placa: ESC, tit: LIMA, nomeP: ESC, painel: ESC, cent: LIMA, pe: '#fff', peF: '#7a4a21', fio: '#a8703a', cartao: '#fff', auto: 'Dia de feira' },
-  verde: { nome: 'Quinta verde', f: 'folhas', tit: '#fff', cont: '#0b5a34', nomeP: '#0a3d24', painel: '#0b5a34', cent: LIMA, pe: '#fff', peF: '#0a3d24', fio: LIMA, cartao: '#fff', auto: 'Quinta verde' },
-  sabado: { nome: 'Sábado do horti', f: 'folhas', escuro: 1, tit: '#ffd60a', cont: '#0a2e1b', nomeP: '#fff', painel: '#ffd60a', pe: '#fff', peF: '#0a2e1b', fio: '#ffd60a', enf: [1, 31], cartao: '#fff', auto: 'Sábado do horti' },
-  verao: { nome: 'Verão', f: 'sol', base: '#ffc21a', base2: '#ffad0d', tit: '#fff', cont: '#d6401b', nomeP: '#7a2200', painel: '#d6401b', cent: '#ffe27a', pe: '#fff', peF: '#d6401b', fio: '#fff', enf: [17, 21], cartao: '#fff', auto: 'Ofertas de verão' },
-  roca: { nome: 'Direto da roça', f: 'madeira', tit: '#ffe9b0', cont: '#2a1608', nomeP: '#fff', painel: '#fff1cf', preco: '#2a1608', pe: '#ffe9b0', peF: '#2a1608', fio: '#c98b46', enf: [4, 25], cartao: '#fff6e2', auto: 'Direto da roça' },
-  mes: { nome: 'Fecha mês', f: 'sol', base: '#d0121b', base2: '#b30d15', tit: '#ffd60a', cont: '#5c0207', nomeP: '#fff', painel: '#ffd60a', preco: '#b30d15', pe: '#fff', peF: '#5c0207', fio: '#ffd60a', cartao: '#fff', selo: '#141414', auto: 'Fecha mês' },
-  festa: { nome: 'Ano novo', f: 'festa', tit: '#ffdf7e', cont: '#3b2a00', nomeP: '#fff', painel: '#ffdf7e', preco: '#102016', pe: '#fff', peF: '#050d09', fio: '#ffdf7e', cartao: '#fff', auto: 'Ano novo' },
-  amarelo: { nome: 'Oferta clássica', f: 'liso', base: '#ffd60a', faixa: '#d0121b', tit: '#fff', nomeP: '#141414', painel: '#fff', preco: '#d0121b', pe: '#141414', cartao: '#fff', pil: '#d0121b', selo: '#141414' },
-  eco: { nome: 'Pouca tinta', f: 'liso', base: '#fff', tit: '#000', nomeP: '#000', painel: null, preco: '#000', pe: '#000', cartao: '#fff', cinza: true, selo: '#000' },
+  claro: { nome: 'Mega', f: 'pele', g: ['#0b6a3b', '#00210f'], tit: ['#d9ff6b', '#8ee000'], ext: '#00180b', palco: ['#ffffff', '#e6f2d8'], nomeP: ESC, p: ['#0a5c34', '#00301a'], pt: '#fff', pc: LIMA, fio: LIMA },
+  onca: { nome: 'Mega escuro', f: 'pele', g: ['#0b6a3b', '#00210f'], tit: ['#ffffff', '#d5f79a'], ext: '#00180b', palco: ['#0f6b3d', '#001c0e'], nomeP: '#fff', p: ['#c8ff3d', '#93e000'], pt: '#06210f', fio: LIMA },
+  feira: { nome: 'Dia de feira', f: 'toldo', g: ['#d5291f', '#a3130d'], tit: ['#ffffff', '#ffe9a8'], ext: '#5a0805', palco: ['#fffdf5', '#fbe7bd'], nomeP: '#3b1408', p: ['#e5322a', '#a90f0a'], pt: '#fff', pc: '#ffe27a', fio: '#ffc93c', auto: 'Dia de feira' },
+  verde: { nome: 'Quinta verde', f: 'folhas', g: ['#2f9a3f', '#0b5a2a'], tit: ['#ffffff', '#dfffb0'], ext: '#04381a', palco: ['#ffffff', '#dff3c2'], nomeP: '#0a3d24', p: ['#2fa342', '#0c6a30'], pt: '#fff', pc: '#e6ff8a', fio: LIMA, auto: 'Quinta verde' },
+  sabado: { nome: 'Sábado do horti', f: 'folhas', g: ['#0d6a3a', '#04311b'], tit: ['#fff07a', '#ffc400'], ext: '#02200f', palco: ['#ffffff', '#f3f0d2'], nomeP: '#0a2e1b', p: ['#ffdf3a', '#ffbe00'], pt: '#10240f', fio: '#ffd60a', auto: 'Sábado do horti' },
+  verao: { nome: 'Verão', f: 'raios', g: ['#ffb300', '#f26a00'], tit: ['#ffffff', '#fff1b8'], ext: '#a62d00', palco: ['#fffef8', '#ffe7ab'], nomeP: '#7a2200', p: ['#f4511e', '#c62f08'], pt: '#fff', pc: '#ffe27a', fio: '#fff3c4', auto: 'Ofertas de verão' },
+  roca: { nome: 'Direto da roça', f: 'madeira', g: ['#7b4a25', '#4a2810'], tit: ['#fff6df', '#ffd896'], ext: '#241003', palco: ['#fffaf0', '#f0dcb8'], nomeP: '#3a1e0a', p: ['#3f7d2a', '#235413'], pt: '#fff', pc: '#ffe08a', fio: '#d79a4f', auto: 'Direto da roça' },
+  mes: { nome: 'Fecha mês', f: 'raios', g: ['#e01b24', '#98070e'], tit: ['#fff27a', '#ffc400'], ext: '#4d0105', palco: ['#ffffff', '#ffe3dd'], nomeP: '#3d0306', p: ['#e8232c', '#a8070f'], pt: '#fff', pc: '#ffe15a', fio: '#ffd60a', auto: 'Fecha mês' },
+  festa: { nome: 'Ano novo', f: 'festa', g: ['#14211a', '#030806'], tit: ['#fff3bf', '#e0a92e'], ext: '#3a2500', palco: ['#1b2a21', '#050b08'], nomeP: '#fff', p: ['#ffe9a0', '#dba52c'], pt: '#1c1400', fio: '#e9bd55', auto: 'Ano novo' },
+  amarelo: { nome: 'Mercado', f: 'diagonal', g: ['#e01b24', '#b40d15'], tit: ['#ffffff', '#ffffff'], ext: '#5c0207', palco: ['#ffe23d', '#ffc800'], nomeP: '#141414', p: ['#ffffff', '#f2f2f2'], pt: '#d0121b', fio: '#fff' },
+  eco: { nome: 'Pouca tinta', f: null, g: null, tit: ['#000', '#000'], palco: null, nomeP: '#000', p: null, pt: '#000', fio: '#000', cinza: true },
 }
 export const CORES = [['', 'Do tema'], ['#00301a', 'Verde Mega'], ['#a6f400', 'Verde-lima'], ['#d0121b', 'Vermelho'], ['#ff7a00', 'Laranja'], ['#ffd60a', 'Amarelo'], ['#6a1b9a', 'Roxo'], ['#0b57d0', 'Azul']]
 const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)), luz = (x) => { const [r, g, b] = rgb(x); return (r * .299 + g * .587 + b * .114) / 255 }, mist = (x, y, f) => '#' + rgb(x).map((v, i) => Math.round(v + (rgb(y)[i] - v) * f).toString(16).padStart(2, '0')).join('')
-const contra = (x) => (luz(x) > .55 ? '#10170f' : '#fff')
+const contra = (x) => (luz(x) > .55 ? '#10170f' : '#ffffff')
 /** o tema com a cor que a pessoa escolheu, sempre com letra que dá para ler */
 export function temaDe(o) {
-  const b = TEMAS[o.tema] ?? TEMAS.claro, T = { ...b }, k = /^#[0-9a-f]{6}$/i.test(o.cor ?? '') ? o.cor : null
-  if (k && !T.cinza) { Object.assign(T, { painel: k, preco: null, cent: null, pil: k }); if (T.faixa) { T.faixa = k; T.tit = contra(k) === '#fff' ? '#fff' : ESC } if (T.placa) { T.placa = k; T.tit = contra(k) } if (T.peF) { T.peF = mist(k, '#000000', .45); T.pe = contra(T.peF); T.fio = k } }
-  if (T.painel) { T.preco ??= luz(T.painel) > .55 ? (luz(T.painel) > .9 ? ESC : '#0c1f12') : '#fff'; T.cent ??= T.preco } else T.cent = T.preco
-  T.pil ??= T.painel ? (luz(T.painel) > .85 ? ESC : T.painel) : null; T.pilT = T.pil ? (T.pil === T.painel ? T.preco : contra(T.pil)) : '#000'; T.pilC = T.pil ? (T.pil === T.painel ? T.cent : luz(T.pil) < .4 ? '#ffd60a' : T.pilT) : '#000'; T.selo ??= '#e23d28'; return T
+  const T = { ...(TEMAS[o.tema] ?? TEMAS.claro) }, k = /^#[0-9a-f]{6}$/i.test(o.cor ?? '') ? o.cor : null
+  if (k && !T.cinza) { const cl = luz(k) > .55; Object.assign(T, { g: [mist(k, '#ffffff', .12), mist(k, '#000000', .35)], f: T.f === 'pele' || T.f === 'madeira' || T.f === 'toldo' ? 'raios' : T.f, tit: cl ? [mist(k, '#000000', .8), mist(k, '#000000', .9)] : ['#ffffff', '#ffffff'], ext: cl ? '#ffffff' : mist(k, '#000000', .7), p: [mist(k, '#ffffff', .14), mist(k, '#000000', .22)], pt: contra(k), pc: null, fio: cl ? mist(k, '#000000', .5) : mist(k, '#ffffff', .55) }); if (luz(T.palco[0]) > .5) { T.palco = ['#ffffff', mist(k, '#ffffff', .86)]; T.nomeP = mist(k, '#000000', .78) } }
+  T.pc ??= T.pt; T.peF = T.cinza ? null : mist(T.g[1], '#000000', .25); T.pe = T.cinza ? '#000' : contra(T.peF); return T
 }
 const imgs = new Map()
 const img = (u) => { if (!imgs.has(u)) imgs.set(u, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { imgs.delete(u); ok(null) }; i.src = u })); return imgs.get(u) }
-const prepara = () => Promise.all([document.fonts.load('400 40px Anton'), document.fonts.load('600 20px Inter'), img('/icones/onca.svg'), img('/icones/onca-e.svg'), img('/icones/onca-d.svg'), img('/icones/mascote.webp')])
+const prepara = () => Promise.all([document.fonts.load('400 40px Anton'), document.fonts.load('italic 900 40px Montserrat'), document.fonts.load('700 20px Inter'), img('/icones/onca.svg'), img('/icones/mascote.webp')])
 const P_NOME = new Path2D(LOGO.t)
 const caixa = (c, x, y, w, a, r) => { c.beginPath(); c.roundRect(x, y, w, a, r) }
-async function pele(c, x, y, w, a, u) {
-  const g = c.createLinearGradient(x, y, x + w * .3, y + a); g.addColorStop(0, '#0b5a34'); g.addColorStop(.55, '#00371f'); g.addColorStop(1, '#00210f'); c.fillStyle = g; c.fillRect(x, y, w, a)
-  const i = await img('/icones/onca.svg'); if (!i) return; const t = u * 62; c.save(); c.beginPath(); c.rect(x, y, w, a); c.clip(); for (let yy = y; yy < y + a; yy += t) for (let xx = x; xx < x + w; xx += t) c.drawImage(i, xx, yy, t, t); c.restore()
-}
+const degrade = (c, x0, y0, x1, y1, cs) => { const g = c.createLinearGradient(x0, y0, x1, y1); cs.forEach((k, i) => g.addColorStop(i / (cs.length - 1), k)); return g }
+/** preto e branco sem depender de filtro: o iPhone não aplica filtro em desenho */
+const pb = new WeakMap(); function cinza(i) { if (!pb.has(i)) { const e = Math.min(1, 1100 / Math.max(i.width, i.height)), q = tela(i.width * e, i.height * e), c = q.getContext('2d', { willReadFrequently: true }); c.drawImage(i, 0, 0, q.width, q.height); const d = c.getImageData(0, 0, q.width, q.height), y = d.data; for (let k = 0; k < y.length; k += 4) y[k] = y[k + 1] = y[k + 2] = Math.min(255, (y[k] * .299 + y[k + 1] * .587 + y[k + 2] * .114) * 1.08); c.putImageData(d, 0, 0); pb.set(i, q) } return pb.get(i) }
 /** quebra em linhas e acha a maior letra que cabe */
-function cabe(c, txt, w, a, max, fonte = 'Anton', peso = 400, ent = 1.16) {
+function cabe(c, txt, w, a, max, fonte = 'Anton', peso = '400', ent = 1.16) {
   const ps = String(txt).split(/\s+/).filter(Boolean); let lo = 4, hi = a, bom = null
   for (let k = 0; k < 18; k++) { const t = (lo + hi) / 2; c.font = `${peso} ${t}px ${fonte}`; const ls = []; let l = '', ruim = false
     for (const p of ps) { const n = l ? l + ' ' + p : p; if (c.measureText(n).width <= w) l = n; else { if (l) ls.push(l); l = p; if (c.measureText(p).width > w) ruim = true } } if (l) ls.push(l)
     if (!ruim && ls.length <= max && ls.length * t * ent <= a) { bom = { t, ls }; lo = t } else hi = t }
   return bom ?? { t: 4, ls: [String(txt)] }
 }
-function texto(c, txt, x, y, w, a, { max = 1, cor, cont, al = 'center', v = 'meio', fonte = 'Anton', peso = 400, ent = 1.16 } = {}) {
+function texto(c, txt, x, y, w, a, { max = 1, cor, al = 'center', fonte = 'Anton', peso = '400', ent = 1.16, v = 'meio' } = {}) {
   const { t, ls } = cabe(c, txt, w, a, max, fonte, peso, ent), L = t * ent; c.font = `${peso} ${t}px ${fonte}`; c.fillStyle = cor; c.textAlign = al; c.textBaseline = 'alphabetic'
-  let yy = y + (v === 'meio' ? (a - ls.length * L) / 2 : 0) + L * (fonte === 'Anton' ? ((ent - 1.16) / 2 + .99) / ent : .78); const px = al === 'center' ? x + w / 2 : al === 'right' ? x + w : x; if (cont) { c.lineJoin = 'round'; c.strokeStyle = cont; let y2 = yy; for (const l of ls) { c.lineWidth = t * .2; c.strokeText(l, px + t * .025, y2 + t * .05); c.lineWidth = t * .13; c.strokeText(l, px, y2); y2 += L } } for (const l of ls) { c.fillText(l, px, yy); yy += L } return { t, altura: ls.length * L }
+  const px = al === 'center' ? x + w / 2 : al === 'right' ? x + w : x; let yy = y + (v === 'meio' ? (a - ls.length * L) / 2 : 0) + L * (fonte === 'Anton' ? ((ent - 1.16) / 2 + .99) / ent : .78); for (const l of ls) { c.fillText(l, px, yy); yy += L } return { t, altura: ls.length * L }
 }
+/** preenche a área inteira com a foto, no ponto e no tamanho que a pessoa ajustou */
+function cobre(c, i, x, y, w, a, q = {}) { const e = Math.max(w / i.width, a / i.height) * Math.max(1, q.z ?? 1), fw = i.width * e, fa = i.height * e; c.save(); c.beginPath(); c.rect(x, y, w, a); c.clip(); c.drawImage(i, x + (w - fw) * (.5 - (q.x ?? 0) / 2), y + (a - fa) * (.5 - (q.y ?? 0) / 2), fw, fa); c.restore() }
 const contem = (c, i, x, y, w, a) => { const e = Math.min(w / i.width, a / i.height); c.drawImage(i, x + (w - i.width * e) / 2, y + (a - i.height * e) / 2, i.width * e, i.height * e) }
-async function marca(c, x, y, a, cor, cinza) { const m = await img('/icones/mascote.webp'); let xx = x; if (m) { if (cinza) c.filter = 'grayscale(1)'; const w = a * m.width / m.height; c.drawImage(m, x, y, w, a); c.filter = 'none'; xx += w + a * .14 } const e = a * .74 / LOGO.th; c.save(); c.translate(xx, y + a * .13); c.scale(e, e); c.fillStyle = cor; c.fill(P_NOME, 'evenodd'); c.restore(); return xx + LOGO.tw * e - x }
-/** R$ pequeno, reais enormes, centavos em cima e a unidade embaixo deles */
-function preco(c, cent, un, x, y, w, a, cor, corC = cor) {
-  const r = String(Math.floor(cent / 100)).replace(/\B(?=(\d{3})+$)/g, '.'), ct = ',' + String(cent % 100).padStart(2, '0'), mede = (t) => { const f = (k) => `400 ${t * k}px Anton`, m = (k, s) => { c.font = f(k); return c.measureText(s).width }; const a1 = m(.3, 'R$'), a2 = m(1, r), a3 = Math.max(m(.5, ct), m(.27, un)); return { a1, a2, a3, tot: a1 + a2 + a3 + t * .1 } }
-  let t = a * 1.12; const m0 = mede(t); if (m0.tot > w) t *= w / m0.tot; const m = mede(t), alt = t * .86; let xx = x + (w - m.tot) / 2; const topo = y + (a - alt) / 2, base = topo + alt
-  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const p = (k, s, px, py, k2) => { c.font = `400 ${t * k}px Anton`; c.fillStyle = k2; c.fillText(s, px, py) }
-  p(.3, 'R$', xx, topo + t * .26, corC); xx += m.a1 + t * .05; p(1, r, xx, base, cor); xx += m.a2 + t * .03; p(.5, ct, xx, topo + t * .43, corC); p(.27, un, xx + t * .05, base - t * .02, corC); return m.tot
-}
-const risca = (c, x, y, w, t, cor) => { c.strokeStyle = cor; c.lineWidth = t * .09; c.beginPath(); c.moveTo(x - t * .1, y - t * .22); c.lineTo(x + w + t * .1, y - t * .5); c.stroke() }
+async function marca(c, x, y, a, cor, pbr) { const m = await img('/icones/mascote.webp'); let xx = x; if (m) { const w = a * m.width / m.height; c.drawImage(pbr ? cinza(m) : m, x, y, w, a); xx += w + a * .14 } const e = a * .74 / LOGO.th; c.save(); c.translate(xx, y + a * .13); c.scale(e, e); c.fillStyle = cor; c.fill(P_NOME, 'evenodd'); c.restore(); return xx + LOGO.tw * e - x }
+
 const sorte = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647
-const solto = async (c, n, x, y, t, g = 0, al = 1) => { const i = await img(`/icones/produtos/${n}.webp`); if (!i) return; const e = t / Math.max(i.width, i.height); c.save(); c.globalAlpha = al; c.translate(x, y); c.rotate(g); c.shadowColor = '#0005'; c.shadowBlur = t * .07; c.shadowOffsetY = t * .03; c.drawImage(i, -i.width * e / 2, -i.height * e / 2, i.width * e, i.height * e); c.restore() }
-const FUNDOS = {
-  liso: (c, W, H, T) => { c.fillStyle = T.base; c.fillRect(0, 0, W, H) },
-  pele: async (c, W, H, T, u, b) => { await pele(c, 0, 0, W, H, u); const t = Math.min(W, H) * .26; for (const [n, x] of [['e', 0], ['d', W - t]]) { const i = await img(`/icones/onca-${n}.svg`); if (i) c.drawImage(i, x, b - t * 340 / 260, t, t * 340 / 260) } },
-  feira: (c, W, H, T, u, b, tH) => { c.fillStyle = T.base; c.fillRect(0, 0, W, H); const n = Math.max(8, Math.round(W / (u * 9)) & ~1), w = W / n, a = tH * .74; for (let k = 0; k <= n; k++) { c.fillStyle = k % 2 ? '#fff' : '#0b7a3e'; c.fillRect(k * w, 0, w + 1, a); c.beginPath(); c.arc(k * w + w / 2, a, w / 2, 0, Math.PI); c.fill() } const g = c.createLinearGradient(0, 0, 0, a); g.addColorStop(0, '#0004'); g.addColorStop(.5, '#0000'); c.fillStyle = g; c.fillRect(0, 0, W, a) },
-  folhas: async (c, W, H, T, u, b, tH) => { const g = c.createLinearGradient(0, 0, W * .4, H); for (const [p, k] of T.escuro ? [[0, '#1c8a4b'], [.5, '#0d5a31'], [1, '#06331b']] : [[0, '#f4ffd9'], [.55, '#cdef8a'], [1, '#93d14a']]) g.addColorStop(p, k); c.fillStyle = g; c.fillRect(0, 0, W, H); const t = u * 34; for (const [n, x, y, r, al] of [[25, 0, u * 4, -.5, 1], [25, W, u * 4, .6, 1], [26, u * 3, tH + u * 9, .9, .9], [26, W - u * 3, tH + u * 9, -2.2, .9], [25, 0, b - u * 2, -1.2, .95], [25, W, b - u * 2, 1.3, .95]]) await solto(c, n, x, y, n === 26 ? t * .6 : t, r, al) },
-  sol: (c, W, H, T) => { c.fillStyle = T.base; c.fillRect(0, 0, W, H); const x = W / 2, y = H * .46, r = Math.hypot(W, H), n = 28; c.fillStyle = T.base2; for (let k = 0; k < n; k += 2) { c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, k * 2 * Math.PI / n, (k + 1) * 2 * Math.PI / n); c.fill() } const g = c.createRadialGradient(x, y, 0, x, y, Math.min(W, H) * .6); g.addColorStop(0, '#ffffff66'); g.addColorStop(1, '#ffffff00'); c.fillStyle = g; c.fillRect(0, 0, W, H) },
-  madeira: (c, W, H, T, u) => { const s = sorte(41), p = u * 13; for (let y = 0, k = 0; y < H; y += p, k++) { c.fillStyle = ['#6b3f1d', '#754722', '#613818', '#7b4c26'][k % 4]; c.fillRect(0, y, W, p + 1); for (let l = 0; l < 7; l++) { const yy = y + s() * p, x0 = s() * W * .6, w = W * (.2 + s() * .6); c.strokeStyle = s() > .5 ? '#00000022' : '#ffd9a01c'; c.lineWidth = u * .25; c.beginPath(); c.moveTo(x0, yy); c.bezierCurveTo(x0 + w * .3, yy - u, x0 + w * .6, yy + u, x0 + w, yy); c.stroke() } c.fillStyle = '#1c0d03aa'; c.fillRect(0, y, W, u * .5); c.fillStyle = '#ffffff14'; c.fillRect(0, y + u * .5, W, u * .3) } const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75); g.addColorStop(0, '#0000'); g.addColorStop(1, '#0009'); c.fillStyle = g; c.fillRect(0, 0, W, H) },
-  festa: (c, W, H, T, u) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0f2a1c'); g.addColorStop(1, '#050d09'); c.fillStyle = g; c.fillRect(0, 0, W, H); const s = sorte(97); for (const [x, y, r] of [[.1, .06, 17], [.9, .1, 20], [.06, .5, 13], [.95, .56, 14]]) { c.lineCap = 'round'; for (let k = 0; k < 22; k++) { const a = k / 22 * 6.283, f = u * r * (.75 + s() * .25); c.strokeStyle = k % 3 ? '#ffdf7ebb' : '#a6f400aa'; c.lineWidth = u * .45; c.beginPath(); c.moveTo(x * W + Math.cos(a) * f * .35, y * H + Math.sin(a) * f * .35); c.lineTo(x * W + Math.cos(a) * f, y * H + Math.sin(a) * f); c.stroke() } } for (let k = 0; k < 90; k++) { c.save(); c.translate(s() * W, s() * H); c.rotate(s() * 3); c.globalAlpha = .35 + s() * .55; c.fillStyle = ['#ffdf7e', '#a6f400', '#fff', '#f0b429'][k % 4]; const t = u * (.5 + s() * .9); if (k % 2) { c.beginPath(); c.arc(0, 0, t * .6, 0, 7); c.fill() } else c.fillRect(-t, -t * .35, t * 2, t * .7); c.restore() } },
+/** folha desenhada, com luz de um lado e nervura */
+function folha(c, x, y, t, g, k1, k2, al = 1) { c.save(); c.globalAlpha = al; c.translate(x, y); c.rotate(g); const p = (s) => { c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(t * .18, -t * .3 * s, t * .68, -t * .34 * s, t, 0) }; c.fillStyle = degrade(c, 0, 0, t, 0, [k2, k1]); p(1); c.closePath(); c.fill(); c.fillStyle = degrade(c, 0, 0, t, 0, [mist(k2, '#000000', .2), k2]); p(-1); c.closePath(); c.fill(); c.strokeStyle = mist(k1, '#ffffff', .45); c.lineWidth = t * .012; c.beginPath(); c.moveTo(0, 0); c.lineTo(t * .96, 0); for (let i = 1; i < 6; i++) { const b = t * (.1 + i * .135); for (const s of [1, -1]) { c.moveTo(b, 0); c.quadraticCurveTo(b + t * .07, -s * t * .08, b + t * .14, -s * t * .17 * Math.sin(Math.PI * (b / t + .1))) } } c.stroke(); c.restore() }
+const ENFEITES = {
+  pele: async (c, W, a, T, u) => { const i = await img('/icones/onca.svg'); if (!i) return; const t = u * 60; c.globalAlpha = .9; for (let y = 0; y < a; y += t) for (let x = 0; x < W; x += t) c.drawImage(i, x, y, t, t); c.globalAlpha = 1 },
+  raios: (c, W, a) => { const x = W / 2, y = a * .62, r = Math.hypot(W, a), n = 36; c.fillStyle = '#ffffff1f'; for (let k = 0; k < n; k += 2) { c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, k * 2 * Math.PI / n, (k + 1) * 2 * Math.PI / n); c.fill() } },
+  diagonal: (c, W, a, T, u) => { c.fillStyle = '#ffffff14'; const p = u * 9; for (let x = -a; x < W + a; x += p * 2) { c.beginPath(); c.moveTo(x, a); c.lineTo(x + a * .7, 0); c.lineTo(x + a * .7 + p, 0); c.lineTo(x + p, a); c.fill() } },
+  folhas: (c, W, a, T, u) => { const s = sorte(23); for (let k = 0; k < 16; k++) folha(c, s() * W, s() * a, u * (14 + s() * 16), s() * 6.3, mist(T.g[0], '#ffffff', .12), T.g[1], .35); for (const [x, y, t, g] of [[-.02, .1, 30, .5], [-.03, .62, 34, -.25], [.03, 1.02, 26, -.9], [1.02, .08, 30, 2.6], [1.03, .6, 34, 3.4], [.97, 1.03, 26, 4.1]]) folha(c, x * W, y * a, u * t, g, '#a5dd3c', '#2f8a2f') },
+  madeira: (c, W, a, T, u) => { const s = sorte(41), p = a / Math.max(3, Math.round(a / (u * 11))); for (let y = 0, k = 0; y < a - 1; y += p, k++) { c.fillStyle = ['#00000000', '#ffffff10', '#00000018'][k % 3]; c.fillRect(0, y, W, p); for (let l = 0; l < 10; l++) { const yy = y + s() * p, x0 = s() * W * .7 - W * .1, w = W * (.2 + s() * .6); c.strokeStyle = s() > .5 ? '#0000002e' : '#ffd9a024'; c.lineWidth = u * (.12 + s() * .25); c.beginPath(); c.moveTo(x0, yy); c.bezierCurveTo(x0 + w * .3, yy - u, x0 + w * .6, yy + u, x0 + w, yy); c.stroke() } c.fillStyle = '#1c0d03b0'; c.fillRect(0, y + p - u * .45, W, u * .45); c.fillStyle = '#ffffff1c'; c.fillRect(0, y, W, u * .25) } },
+  toldo: (c, W, a, T, u) => { const n = Math.max(8, Math.round(W / (u * 10)) & ~1), w = W / n, h1 = a * .2; c.shadowColor = '#0007'; c.shadowBlur = u * 2; c.shadowOffsetY = u; for (let k = 0; k < n; k++) { c.fillStyle = k % 2 ? '#fff' : '#0b7a3e'; c.beginPath(); c.moveTo(k * w, 0); c.lineTo(k * w + w + .6, 0); c.lineTo(k * w + w + .6, h1); c.arc(k * w + w / 2, h1, w / 2, 0, Math.PI); c.fill() } c.shadowColor = 'transparent'; c.fillStyle = degrade(c, 0, 0, 0, h1 + w / 2, ['#0006', '#0000', '#0002']); c.fillRect(0, 0, W, h1) },
+  festa: (c, W, a, T, u) => { const s = sorte(97); for (let k = 0; k < 26; k++) { const x = s() * W, y = s() * a, r = u * (3 + s() * 9), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, '#ffd97a55'); g.addColorStop(.7, '#ffcf5a22'); g.addColorStop(1, '#ffcf5a00'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() } for (let k = 0; k < 70; k++) { c.save(); c.translate(s() * W, s() * a); c.rotate(s() * 3); c.globalAlpha = .5 + s() * .5; c.fillStyle = ['#ffe9a0', '#e0a92e', '#ffffff', LIMA][k % 4]; const t = u * (.35 + s() * .6); c.fillRect(-t, -t * .35, t * 2, t * .7); c.restore() } },
 }
-async function fundo(c, W, H, T, u, pH, tH) {
-  const b = H - pH; await FUNDOS[T.f](c, W, H, T, u, b, tH); if (T.peF) { c.fillStyle = T.peF; c.fillRect(0, b, W, pH); c.fillStyle = T.fio; c.fillRect(0, b, W, u * .7) }
-  if (T.cinza) { c.strokeStyle = '#000'; c.lineWidth = u * .7; c.strokeRect(u * .6, u * .6, W - u * 1.2, H - u * 1.2) }
+/** topo com luz, enfeite e base em curva */
+async function topo(c, W, a, T, tit, u, o) {
+  if (T.cinza) { texto(c, tit.toUpperCase(), W * .05, a * .1, W * .9, a * .74, { cor: '#000', fonte: TIT, peso: 'italic 900', ent: 1.24, max: 1 }); c.fillStyle = '#000'; return c.fillRect(W * .05, a * .94, W * .9, u * .7) }
+  const curva = (d) => { c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, a - u * 5 + d); c.quadraticCurveTo(W / 2, a + u * 4 + d, 0, a - u * 5 + d); c.closePath() }
+  c.save(); c.shadowColor = '#0005'; c.shadowBlur = u * 3; c.shadowOffsetY = u; c.fillStyle = T.fio; curva(u * 1.1); c.fill(); c.restore()
+  c.save(); curva(0); c.clip(); c.fillStyle = degrade(c, 0, 0, W * .25, a, T.g); c.fillRect(0, 0, W, a + u * 4); const ft = o.topo
+  if (ft) { cobre(c, ft, 0, 0, W, a + u * 4, ft.aj); const g = c.createRadialGradient(W / 2, a * .5, 0, W / 2, a * .5, W * .6); g.addColorStop(0, T.g[1] + 'c8'); g.addColorStop(1, T.g[1] + '59'); c.fillStyle = g; c.fillRect(0, 0, W, a + u * 4) } else { await ENFEITES[T.f]?.(c, W, a + u * 4, T, u); const g = c.createRadialGradient(W / 2, a * .4, 0, W / 2, a * .4, W * .62); g.addColorStop(0, '#ffffff38'); g.addColorStop(1, '#ffffff00'); c.fillStyle = g; c.fillRect(0, 0, W, a + u * 4); c.fillStyle = degrade(c, 0, 0, 0, a, ['#0000', '#0000', '#00000045']); c.fillRect(0, 0, W, a + u * 4) }
+  c.restore(); const y0 = T.f === 'toldo' && !ft ? a * .27 : a * .07; letreiro(c, tit, W * .07, y0, W * .86, a * .9 - y0, T)
 }
-async function topo(c, W, a, T, tit, u) {
-  const ent = /[ÇÃÕÁÉÍÓÚÂÊÔ]/i.test(tit) ? 1.42 : 1.18; let x = W * .06, w = W * .88
-  if (T.faixa === 'pele') { await pele(c, 0, 0, W, a, u); c.fillStyle = LIMA; c.fillRect(0, a, W, u * .9) } else if (T.faixa) { c.fillStyle = T.faixa; c.fillRect(0, 0, W, a) }
-  if (T.placa) { c.save(); c.translate(W / 2, a * .6); c.rotate(-.022); c.shadowColor = '#0006'; c.shadowBlur = u * 2; c.shadowOffsetY = u; c.fillStyle = T.placa; caixa(c, -W * .41, -a * .4, W * .82, a * .8, u * 3); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = T.tit; c.lineWidth = u * .6; caixa(c, -W * .41 + u * 1.3, -a * .4 + u * 1.3, W * .82 - u * 2.6, a * .8 - u * 2.6, u * 2.2); c.stroke(); texto(c, tit.toUpperCase(), -W * .37, -a * .34, W * .74, a * .68, { cor: T.tit, ent }); return c.restore() }
-  if (T.enf) { const t = Math.min(a * .92, W * .2); await solto(c, T.enf[0], t * .56, a * .55, t, -.18); await solto(c, T.enf[1], W - t * .56, a * .55, t, .18); x = t * 1.12; w = W - t * 2.24 }
-  if (T.cont) { c.save(); c.translate(W / 2, a / 2); c.rotate(-.03); texto(c, tit.toUpperCase(), x - W / 2, -a * .42, w, a * .88, { cor: T.tit, cont: T.cont, ent: ent + .12, max: T.enf && tit.length > 10 ? 2 : 1 }); return c.restore() }
-  texto(c, tit.toUpperCase(), x, a * .08, w, a * .86, { cor: T.tit, ent }); if (T.cinza) { c.fillStyle = '#000'; c.fillRect(W * .05, a, W * .9, u * .6) }
+/** título em relevo: lado 3D, contorno, brilho. Com mais de uma palavra, a última sai maior */
+function letreiro(c, tit, x, y, w, a, T) {
+  const ps = tit.toUpperCase().split(/\s+/).filter(Boolean), F = (t) => `italic 900 ${t}px ${TIT}`, mede = (s) => { c.font = F(100); return c.measureText(s).width / 100 }, acento = (s) => (/[ÇÃÕÁÉÍÓÚÂÊÔÀ]/.test(s) ? .16 : 0)
+  const umaT = Math.min(w / mede(ps.join(' ')), a / (.98 + acento(tit.toUpperCase()))), ls = []
+  if (ps.length > 1) { const fim = ps.length > 3 ? ps.slice(-2).join(' ') : ps.at(-1), ini = ps.slice(0, ps.length > 3 ? -2 : -1).join(' '), k = .58, t2 = Math.min(w / mede(fim), w / (mede(ini) * k), a / (.8 + k * .86 + acento(fim) + .1)); if (t2 > umaT * 1.02) ls.push([ini, t2 * k], [fim, t2]) }
+  if (!ls.length) ls.push([ps.join(' '), umaT])
+  const alt = ls.reduce((t, [s, k], n) => t + k * (n ? .82 + acento(s) : .74), 0); c.save(); c.translate(x + w / 2, y + a / 2); c.rotate(-.035); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round'; let yy = -alt / 2; const pos = ls.map(([s, t], n) => { yy += t * (n ? .82 + acento(s) : .74); return [s, t, yy] }), M = ls.at(-1)[1], tr = (fn) => { for (const [s, t, b] of pos) { c.font = F(t); fn(s, t, b) } }
+  c.fillStyle = c.strokeStyle = T.ext; c.shadowColor = '#0006'; c.shadowBlur = M * .12; c.shadowOffsetY = M * .07; tr((s, t, b) => { c.lineWidth = M * .13; c.strokeText(s, M * .03, b + M * .07) }); c.shadowColor = 'transparent'
+  for (let k = 7; k >= 0; k--) tr((s, t, b) => { c.lineWidth = M * .12; c.strokeText(s, M * .004 * k, b + M * .01 * k) })
+  tr((s, t, b) => { c.fillStyle = degrade(c, 0, b - t * .74, 0, b, [T.tit[0], T.tit[0], T.tit[1]]); c.fillText(s, 0, b) }); c.restore()
+}
+async function rodape(c, W, H, pH, T, u, txt) {
+  const y = H - pH; if (T.peF) { c.fillStyle = T.peF; c.fillRect(0, y, W, pH); c.fillStyle = T.fio; c.fillRect(0, y, W, u * .6) } else { c.fillStyle = '#000'; c.fillRect(W * .05, y, W * .9, u * .4) }
+  const a = pH * .72, lw = await marca(c, u * 5, y + u * .3 + (pH - a) / 2, a, T.pe, T.cinza); const at = pH * Math.min(.84, .36 * Math.ceil(txt.length / 28)); if (txt) texto(c, txt, u * 5 + lw + u * 4, y + u * .3 + (pH - at) / 2, W - lw - u * 14, at, { max: 3, cor: T.pe, al: 'right', fonte: 'Inter', peso: '600', ent: 1.28 })
+}
+function palco(c, W, H, T, x, y) { if (!T.palco) { c.fillStyle = '#fff'; return c.fillRect(0, 0, W, H) } const g = c.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * .72); g.addColorStop(0, T.palco[0]); g.addColorStop(.35, T.palco[0]); g.addColorStop(1, T.palco[1]); c.fillStyle = g; c.fillRect(0, 0, W, H) }
+/** foto recortada: grande, com sombra no chão. Foto inteira: moldura de cantos redondos, preenchendo a área */
+function poeFoto(c, f, T, x, y, w, a, u, r = u * 3) {
+  const i = T.cinza ? cinza(f) : f, q = f.aj ?? {}
+  if (!f.recorte) { c.save(); c.shadowColor = '#0004'; c.shadowBlur = u * 2; c.shadowOffsetY = u * .6; c.fillStyle = '#fff'; caixa(c, x, y, w, a, r); c.fill(); c.shadowColor = 'transparent'; c.clip(); cobre(c, i, x, y, w, a, q); c.restore(); return }
+  const e = Math.min(w / i.width, a / i.height) * (q.z ?? 1), fw = i.width * e, fa = i.height * e, fx = x + (w - fw) / 2 + (q.x ?? 0) * w * .35, fy = y + (a - fa) / 2 + (q.y ?? 0) * a * .35
+  if (!T.cinza) { c.save(); c.translate(fx + fw / 2, fy + fa * .97); c.scale(1, .13); const g = c.createRadialGradient(0, 0, 0, 0, 0, fw * .5); g.addColorStop(0, '#00000070'); g.addColorStop(.6, '#0000002b'); g.addColorStop(1, '#00000000'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, fw * .5, 0, 7); c.fill(); c.restore() }
+  c.drawImage(i, fx, fy, fw, fa)
+}
+/** R$ pequeno, reais enormes, centavos em cima e a unidade embaixo deles */
+function numeros(c, cent, un, x, y, w, a, cor, corC = cor) {
+  const r = String(Math.floor(cent / 100)).replace(/\B(?=(\d{3})+$)/g, '.'), ct = ',' + String(cent % 100).padStart(2, '0'), mede = (t) => { const m = (k, s) => { c.font = `400 ${t * k}px Anton`; return c.measureText(s).width }; const a1 = m(.28, 'R$'), a2 = m(1, r), a3 = Math.max(m(.52, ct), m(.25, un)); return { a1, a2, a3, tot: a1 + a2 + a3 + t * .1 } }
+  let t = a * 1.13; const m0 = mede(t); if (m0.tot > w) t *= w / m0.tot; const m = mede(t), alt = t * .86; let xx = x + (w - m.tot) / 2; const cima = y + (a - alt) / 2, base = cima + alt
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const p = (k, s, px, py, k2) => { c.font = `400 ${t * k}px Anton`; c.fillStyle = k2; c.fillText(s, px, py) }
+  p(.28, 'R$', xx, cima + t * .25, corC); xx += m.a1 + t * .05; p(1, r, xx, base, cor); xx += m.a2 + t * .03; p(.52, ct, xx, cima + t * .45, corC); p(.25, un, xx + t * .05, base - t * .02, corC); return m.tot
+}
+/** etiqueta de preço com volume: lado, degradê, brilho e filete */
+function etiqueta(c, i, T, x, y, w, a, u) {
+  const r = Math.min(a * .16, u * 5), d = T.p ? Math.min(a * .05, u * 1.4) : 0, lado = i.deCent && w > a * 2.1, de = i.deCent && !lado ? a * .2 : 0
+  if (T.p) { const al = a - d; c.save(); c.shadowColor = '#0006'; c.shadowBlur = u * 2.6; c.shadowOffsetY = u * 1; c.fillStyle = mist(T.p[1], '#000000', .38); caixa(c, x, y + d, w, al, r); c.fill(); c.restore(); c.fillStyle = degrade(c, x, y, x, y + al, T.p); caixa(c, x, y, w, al, r); c.fill(); c.save(); c.clip(); c.fillStyle = luz(T.p[0]) > .55 ? '#ffffff4d' : '#ffffff1a'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + al * .3); c.quadraticCurveTo(x + w / 2, y + al * .5, x, y + al * .42); c.fill(); c.restore(); c.strokeStyle = '#ffffff55'; c.lineWidth = u * .35; caixa(c, x + u * .9, y + u * .9, w - u * 1.8, al - u * 1.8, r * .8); c.stroke() } else { c.strokeStyle = '#000'; c.lineWidth = u * .9; caixa(c, x, y, w, a, r); c.stroke() }
+  const al = a - d; if (de) { const s = `De ${R(i.deCent).replace(/\u00a0/g, ' ')}`, t = de * .62; c.font = `700 ${t}px Inter`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const ws = c.measureText(s).width, wp = c.measureText('por').width, e = Math.min(1, (w * .88) / (ws + wp + t * 1.2)), t2 = t * e; c.font = `700 ${t2}px Inter`; const xs = x + w * .06, yb = y + al * .06 + t; c.fillStyle = T.pt; c.globalAlpha = .88; c.fillText(s, xs, yb); c.fillText('por', xs + ws * e + t2 * .45, yb); c.globalAlpha = 1; c.strokeStyle = T.pc; c.lineWidth = t2 * .11; c.beginPath(); c.moveTo(xs + c.measureText('De ').width - t2 * .08, yb - t2 * .2); c.lineTo(xs + ws * e + t2 * .1, yb - t2 * .48); c.stroke() }
+  if (lado) {
+    const lw = w * .25, lx = x + w * .045, s = R(i.deCent).replace(/\u00a0/g, ' '); texto(c, 'De', lx, y + al * .14, lw, al * .17, { cor: T.pt, al: 'left', fonte: 'Inter', peso: '700' }); const v = texto(c, s, lx, y + al * .32, lw, al * .25, { cor: T.pt, al: 'left', v: 'topo' }); c.strokeStyle = T.pc === T.pt ? '#d0121b' : T.pc; c.lineWidth = v.t * .1; c.font = `400 ${v.t}px Anton`; const ws = c.measureText(s).width; c.beginPath(); c.moveTo(lx - v.t * .06, y + al * .32 + v.t * .78); c.lineTo(lx + ws + v.t * .06, y + al * .32 + v.t * .42); c.stroke(); texto(c, 'por apenas', lx, y + al * .64, lw, al * .2, { cor: T.pt, al: 'left', fonte: 'Inter', peso: '700', v: 'topo' })
+    return numeros(c, i.cent, i.un, x + w * .31, y + al * .07, w * .65, al * .86, T.pt, T.pc)
+  }
+  numeros(c, i.cent, i.un, x + w * .05, y + de + al * .07, w * .9, al - de - al * .14, T.pt, T.pc)
 }
 const pct = (i) => Math.round((1 - i.cent / i.deCent) * 100)
-
-function poeArte(c, a, i, T, x, y, w, al, u) {
-  if (!a) return; c.save(); if (T.cinza) c.filter = 'grayscale(1)'
-  if (i.foto && !i.foto.recorte) { const e = Math.min(w / a.width, al / a.height), fw = a.width * e, fh = a.height * e, r = u * 3; c.fillStyle = '#fff'; caixa(c, x + (w - fw) / 2, y + (al - fh) / 2, fw, fh, r); c.fill(); c.clip(); contem(c, a, x, y, w, al) } else { c.shadowColor = '#0004'; c.shadowBlur = u * 2.2; c.shadowOffsetY = u * .8; contem(c, a, x, y, w, al) } c.restore()
+/** selo de desconto em estrela */
+function selo(c, i, T, x, y, r) {
+  if (!i.deCent || pct(i) < 1) return; const n = 18, es = (k) => { c.beginPath(); for (let j = 0; j < n * 2; j++) { const g = j * Math.PI / n, q = k * (j % 2 ? .87 : 1); c[j ? 'lineTo' : 'moveTo'](x + Math.cos(g) * q, y + Math.sin(g) * q) } c.closePath() }, am = !T.cinza && T.p && rgb(T.p[0])[0] > 200 && luz(T.p[0]) < .6
+  c.save(); c.shadowColor = '#0006'; c.shadowBlur = r * .2; c.shadowOffsetY = r * .07; c.fillStyle = '#fff'; es(r * 1.07); c.fill(); c.restore(); c.fillStyle = T.cinza ? '#000' : am ? degrade(c, x, y - r, x, y + r, ['#ffe65c', '#ffbe00']) : degrade(c, x, y - r, x, y + r, ['#f0382c', '#b70d0d']); es(r * .98); c.fill()
+  const k = am ? '#3d0306' : '#fff'; c.save(); c.translate(x, y); c.rotate(-.14); texto(c, `-${pct(i)}%`, -r * .74, -r * .52, r * 1.48, r * .82, { cor: k }); texto(c, 'DESCONTO', -r * .6, r * .27, r * 1.2, r * .24, { cor: k, fonte: 'Inter', peso: '700', ent: 1.1 }); c.restore()
 }
 /** um produto por cartaz */
 export async function cartaz(c, W, H, i, o) {
-  const T = temaDe(o), deit = W > H, u = Math.min(W, H * (deit ? 1 : .72)) / 100, M = u * 5, tH = H * (deit ? .21 : .165), pH = H * (deit ? .15 : .1), a = i.foto ?? (i.arte >= 0 ? await img(`/icones/produtos/${i.arte}.webp`) : null)
-  await fundo(c, W, H, T, u, pH, tH); await topo(c, W, tH, T, i.titulo, u)
-  const y0 = tH + u * 2.5, y1 = H - pH - u * 1.5, desenhaArte = (x, y, w, al) => poeArte(c, a, i, T, x, y, w, al, u)
-  const painel = (x, y, w, al) => {
-    if (T.painel) { c.fillStyle = T.painel; caixa(c, x, y, w, al, u * 4); c.fill() } const d = i.deCent ? al * .2 : 0
-    if (d) { const s = `DE ${R(i.deCent).replace(/\u00a0/g, ' ')}`, t = d * .78; c.font = `400 ${t}px Anton`; const ws = c.measureText(s).width; c.textAlign = 'left'; c.fillStyle = T.preco; const xs = x + w * .06; c.fillText(s, xs, y + al * .05 + t); risca(c, xs, y + al * .05 + t, ws, t, T.cent ?? T.preco); c.fillText('POR', x + w * .94 - c.measureText('POR').width, y + al * .05 + t) }
-    preco(c, i.cent, i.un, x + w * .05, y + d + al * .05, w * .9, al - d - al * .1, T.preco, T.cent ?? T.preco)
-  }
-  const selo = (x, y, r) => { if (!i.deCent || pct(i) < 1) return; c.fillStyle = T.selo; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); texto(c, `-${pct(i)}%`, x - r * .8, y - r * .5, r * 1.6, r, { cor: '#fff' }) }
-  const nomeia = (x, y, w, al, max) => { const f = i.frase ? al * .27 : 0; texto(c, i.nome.toUpperCase(), x, y, w, al - f, { max, cor: T.nomeP }); if (f) texto(c, i.frase, x, y + al - f, w, f * .92, { max: 2, cor: T.nomeP, fonte: 'Inter', peso: 700, ent: 1.2 }) }
+  const T = temaDe(o), deit = W > H, u = Math.min(W, H * (deit ? 1 : .72)) / 100, M = u * 5, f = i.foto, tH = H * (deit ? .27 : f ? .2 : .24), pH = H * (deit ? .13 : .088), y0 = tH + u * (T.cinza ? 2 : 1.5), y1 = H - pH - u * 2.6, aU = y1 - y0
+  const nomeia = (x, y, w, a, max, al = 'center') => { const fr = i.frase ? a * .28 : 0; texto(c, i.nome.toUpperCase(), x, y, w, a - fr, { max, cor: T.nomeP, al }); if (fr) texto(c, i.frase, x, y + a - fr, w, fr * .94, { max: 2, cor: T.nomeP, al, fonte: 'Inter', peso: '600', ent: 1.22 }) }
+  palco(c, W, H, T, deit && f ? W * .24 : W / 2, f ? y0 + aU * .28 : H * .5)
   if (deit) {
-    const xa = a ? W * .4 : M, wa = W * .33; desenhaArte(M, y0, wa, y1 - y0); const nh = (y1 - y0) * .34; nomeia(xa, y0, W - xa - M, nh, 2); painel(xa, y0 + nh + u * 1.5, W - xa - M, y1 - y0 - nh - u * 1.5); if (a) selo(M + u * 7, y0 + u * 7, u * 9); else selo(W - M - u * 7, y0 + u * 7, u * 8)
+    const xa = f ? W * .47 : M, w = W - xa - M, na = aU * (i.frase ? .42 : .34); if (f && f.recorte) poeFoto(c, f, T, M * .4, y0 - u * 2, W * .46 - M * .4, aU + u * 3, u)
+    await topo(c, W, tH, T, i.titulo, u, o); if (f && !f.recorte) poeFoto(c, f, T, M, y0 + u * 2, W * .47 - M * 1.7, aU - u * 2, u)
+    nomeia(xa, y0 + u * 2, w, na, 2); etiqueta(c, i, T, xa, y0 + na + u * 4, w, aU - na - u * 4, u); if (f) selo(c, i, T, M + u * 9, y1 - u * 8, u * 10.5); else selo(c, i, T, W - M - u * 8, y0 + u * 8, u * 10)
   } else {
-    const nh = (y1 - y0) * (a ? .21 : .4) * (i.frase ? 1.15 : 1), ah = a ? (y1 - y0) * (i.foto ? .33 : .29) : 0, pa = y1 - y0 - nh - ah - u * 3; nomeia(M, y0, W - 2 * M, nh, 2 + !a); desenhaArte(W * (i.foto ? .1 : .18), y0 + nh + u, W * (i.foto ? .8 : .64), ah); painel(M, y1 - pa, W - 2 * M, pa); selo(W - M - u * 9, y1 - pa - u * 8, u * 10.5)
+    await topo(c, W, tH, T, i.titulo, u, o); const pa = aU * (f ? .34 : .5), na = f ? aU * (i.frase ? .17 : .125) : aU - pa - u * 3, fa = aU - pa - na - u * 3
+    if (f) poeFoto(c, f, T, f.recorte ? W * .05 : M, y0 + u * (f.recorte ? 1 : 2.5), f.recorte ? W * .9 : W - 2 * M, fa - u * 2, u)
+    nomeia(M, y1 - pa - na - u * 2, W - 2 * M, na, f ? 2 : 3); etiqueta(c, i, T, M, y1 - pa, W - 2 * M, pa, u); if (f) selo(c, i, T, W - M - u * 9.5, y0 + fa - u * 10, u * 11.5); else selo(c, i, T, W - M - u * 7, y1 - pa + u * 1, u * 10.5)
   }
-  await rodape(c, W, H, pH, T, u, [i.valida, o.limite && `Limite de ${o.limite} por cliente.`, i.foto?.ilustrativa && 'Imagem ilustrativa.'].filter(Boolean).join(' '))
+  await rodape(c, W, H, pH, T, u, [i.valida, o.limite && `Limite de ${o.limite} por cliente.`, f?.ilustrativa && 'Imagem ilustrativa.'].filter(Boolean).join(' '))
+  if (T.cinza) { c.strokeStyle = '#000'; c.lineWidth = u * .6; c.strokeRect(u * .5, u * .5, W - u, H - u) }
 }
-async function rodape(c, W, H, pH, T, u, txt) { const a = pH * .74, lw = await marca(c, u * 5, H - pH - u * .4 + (pH - a) / 2, a, T.pe, T.cinza); if (txt) texto(c, txt, u * 5 + lw + u * 4, H - pH, W - lw - u * 14, pH * .92, { max: 3, cor: T.pe, al: 'right', fonte: 'Inter', peso: 600, ent: 1.28, }) }
-
 /** vários produtos numa arte só */
 export async function encarte(c, W, H, is, o) {
-  const T = temaDe(o), u = Math.min(W, H * .8) / 100, st = H / W > 1.6, tH = H * (st ? .15 : .17), pH = H * (st ? .1 : .1), y0 = tH + u * 3, y1 = H - pH - u, w0 = W - u * 8, a0 = y1 - y0, n = is.length
-  await fundo(c, W, H, T, u, pH, tH); await topo(c, W, tH, T, o.tituloE, u)
+  const T = temaDe(o), u = Math.min(W, H * .8) / 100, st = H / W > 1.6, tH = H * (st ? .17 : .22), pH = H * .088, y0 = tH + u * 2.5, y1 = H - pH - u * 2, w0 = W - u * 8, a0 = y1 - y0, n = is.length
+  palco(c, W, H, T, W / 2, H / 2); await topo(c, W, tH, T, o.tituloE, u, o)
   let melhor = [1, 1e9]; for (let k = 1; k <= Math.min(n, 4); k++) { const r = (w0 / k) / (a0 / Math.ceil(n / k)), v = Math.abs(Math.log(r / .9)) + (n % k ? .6 * (k - n % k) / k + .1 : 0); if (v < melhor[1]) melhor = [k, v] }
   const k = melhor[0], li = Math.ceil(n / k), g = u * 2, cw = (w0 - g * (k - 1)) / k, ca = (a0 - g * (li - 1)) / li
   for (const [j, i] of is.entries()) {
-    const l = Math.floor(j / k), nl = l === li - 1 ? n - k * (li - 1) : k, x = (W - (nl * cw + (nl - 1) * g)) / 2 + (j % k) * (cw + g), y = y0 + l * (ca + g), dt = cw > ca * 1.2, a = i.foto ?? (i.arte >= 0 ? await img(`/icones/produtos/${i.arte}.webp`) : null), p = Math.min(cw, ca) * .06
-    c.fillStyle = T.cartao; caixa(c, x, y, cw, ca, Math.min(cw, ca) * .09); c.fill(); if (T.cinza) { c.strokeStyle = '#000'; c.lineWidth = u * .3; c.stroke() }
-    const Z = dt ? { a: [x + p, y + p, cw * .36, ca - 2 * p], n: [x + cw * .36 + 2 * p, y + p, cw * .64 - 3 * p, ca * .32], p: [x + cw * .36 + 2 * p, y + ca * .42, cw * .64 - 3 * p, ca * .58 - p] } : { a: [x + p, y + p * .8, cw - 2 * p, ca * .46 - p], n: [x + p, y + ca * .465, cw - 2 * p, ca * .165], p: [x + p, y + ca * .65, cw - 2 * p, ca * .35 - p] }
-    if (a) poeArte(c, a, i, T, ...Z.a, u * .6); else texto(c, i.nome[0].toUpperCase(), ...Z.a, { cor: '#0b5a34' })
-    texto(c, i.nome.toUpperCase(), ...Z.n, { max: 2, cor: T.cinza ? '#000' : '#14261b' })
-    const [px, py, pw, pa] = Z.p, C = [T.pil, T.pilT, T.pilC]; if (C[0]) { c.fillStyle = C[0]; caixa(c, px, py, pw, pa, pa * .18); c.fill() }
-    const d = i.deCent ? pa * .24 : 0; if (d) { const t = d * .8, s = `de ${R(i.deCent).replace(/\u00a0/g, ' ')}`; c.font = `600 ${t}px Inter`; c.textAlign = 'left'; c.fillStyle = C[1]; const ws = c.measureText(s).width, xs = px + (pw - ws) / 2; c.fillText(s, xs, py + pa * .06 + t * .85); risca(c, xs, py + pa * .06 + t * .9, ws, t * .9, C[2]) }
-    preco(c, i.cent, i.un, px + pw * .06, py + d + pa * .07, pw * .88, pa - d - pa * .14, C[1], C[2])
+    const l = Math.floor(j / k), nl = l === li - 1 ? n - k * (li - 1) : k, x = (W - (nl * cw + (nl - 1) * g)) / 2 + (j % k) * (cw + g), y = y0 + l * (ca + g), dt = cw > ca * 1.2, m = Math.min(cw, ca), p = m * .055, f = i.foto, uu = m / 62
+    c.save(); if (!T.cinza) { c.shadowColor = '#0003'; c.shadowBlur = u * 1.6; c.shadowOffsetY = u * .5 } c.fillStyle = '#fff'; caixa(c, x, y, cw, ca, m * .07); c.fill(); c.restore(); if (T.cinza) { c.strokeStyle = '#000'; c.lineWidth = u * .3; c.stroke() }
+    const cx = x + cw * .42, Z = !f ? { n: [x + p, y + p, cw - 2 * p, ca * (dt ? .36 : .42) - p], p: [x + p, y + ca * (dt ? .42 : .47), cw - 2 * p, ca * (dt ? .58 : .53) - p] } : dt ? { a: [x + p, y + p, cw * .4 - p, ca - 2 * p], n: [cx, y + p, cw * .58 - p, ca * .34], p: [cx, y + ca * .44, cw * .58 - p, ca * .56 - p] } : { a: [x + p, y + p, cw - 2 * p, ca * .5 - p], n: [x + p, y + ca * .515, cw - 2 * p, ca * .145], p: [x + p, y + ca * .68, cw - 2 * p, ca * .32 - p] }
+    if (f) poeFoto(c, f, T, ...Z.a, uu, m * .045); texto(c, i.nome.toUpperCase(), ...Z.n, { max: f ? 2 : 3, cor: T.cinza ? '#000' : '#14261b' }); etiqueta(c, i, luz(T.p?.[0] ?? '#000000') > .9 ? { ...T, p: ['#e01b24', '#a8070f'], pt: '#fff', pc: '#ffe15a' } : T, ...Z.p, uu)
   }
   await rodape(c, W, H, pH, T, u, [o.validaE, o.limite && `Limite de ${o.limite} por cliente.`, is.some((i) => i.foto?.ilustrativa) && 'Imagens ilustrativas.'].filter(Boolean).join(' '))
 }
 /** recado da loja, sem preço */
 export async function recado(c, W, H, o) {
-  const T = temaDe(o), deit = W > H, u = Math.min(W, H * (deit ? 1 : .72)) / 100, tH = H * .24, pH = H * (deit ? .16 : .11), m = deit ? null : await img('/icones/mascote.webp')
-  await fundo(c, W, H, T, u, pH, tH); await topo(c, W, tH, T, o.avisoT || 'AVISO', u); const a0 = H - pH - tH - u * 8, am = m ? a0 * .36 : 0; if (m) { if (T.cinza) c.filter = 'grayscale(1)'; contem(c, m, W * .2, tH + u * 4, W * .6, am); c.filter = 'none' }
-  texto(c, o.avisoP || 'Escreva o recado', W * .07, tH + u * 4 + am, W * .86, a0 - am, { max: 7, cor: T.nomeP }); await rodape(c, W, H, pH, T, u, '')
+  const T = temaDe(o), deit = W > H, u = Math.min(W, H * (deit ? 1 : .72)) / 100, tH = H * .27, pH = H * (deit ? .14 : .095), m = deit ? null : await img('/icones/mascote.webp'); palco(c, W, H, T, W / 2, H * .55); await topo(c, W, tH, T, o.avisoT || 'Aviso', u, o)
+  const a0 = H - pH - tH - u * 9, am = m ? a0 * .36 : 0; if (m) contem(c, T.cinza ? cinza(m) : m, W * .2, tH + u * 5, W * .6, am); texto(c, o.avisoP || 'Escreva o recado', W * .07, tH + u * 5 + am, W * .86, a0 - am, { max: 7, cor: T.nomeP }); await rodape(c, W, H, pH, T, u, '')
 }
 
 // ------------------------------------------------------------------ formatos
@@ -150,7 +176,10 @@ const tira = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 const lotes = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n))
 
 // ------------------------------------------------------------------ página
-const S = { tipo: 'cartaz', ids: null, tema: 'claro', cor: '', textos: {}, folha: 'a4', post: 'feed', titulo: '', outro: '', ate: '', limite: '', avisoT: 'Aviso', avisoP: '', ver: 0, fotos: {}, promo: null }
+const KS = 'mega.cartazes', FICA = ['tipo', 'ids', 'tema', 'cor', 'textos', 'folha', 'post', 'titulo', 'outro', 'ate', 'limite', 'avisoT', 'avisoP']
+const S = { topo: null, tipo: 'cartaz', ids: null, tema: 'claro', cor: '', textos: {}, folha: 'a4', post: 'feed', titulo: '', outro: '', ate: '', limite: '', avisoT: 'Aviso', avisoP: '', ver: 0, fotos: {}, promo: null }
+{ const g = guardaJson(guardaSegura, KS, null); if (g?.dia === hoje()) for (const k of FICA) if (g[k] !== undefined) S[k] = g[k]; if (!TEMAS[S.tema]) S.tema = 'claro' }
+const lembra = () => { try { guardaSegura.setItem(KS, JSON.stringify({ dia: hoje(), ...Object.fromEntries(FICA.map((k) => [k, S[k]])) })) } catch { /* sem espaço: segue sem guardar */ } }
 /** x: { c, poe, raiz } */
 export async function cartazes(x, arg) {
   const t = hoje(), [ps, prs] = await Promise.all([x.c('estoque', { hoje: t }), x.c('promocoes', { hoje: t })]), ativos = ps.filter((p) => p.ativo), vale = {}
@@ -160,7 +189,7 @@ export async function cartazes(x, arg) {
   S.ids = (S.ids ?? Object.keys(vale)).filter((id) => ativos.some((p) => p.id === id)); const acha = (id) => ativos.find((p) => p.id === id), dma = (d) => d.split('-').reverse().join('/')
   const item = (id) => {
     const p = acha(id), v = vale[id] && vale[id].cent < p.precoCent ? vale[id] : null, m = p.unidade === 'un' && /^(.*?)\s*\((maço|bandeja|pacote|caixa|dúzia)\)$/i.exec(p.nome), ate = S.ate && (!v || S.ate <= v.ate) ? S.ate : v?.ate, fut = v && v.de > t
-    return { id, nome: S.textos[id]?.nome || (m ? m[1] : p.nome), frase: S.textos[id]?.frase, un: m ? m[2].toLowerCase() : p.unidade, cent: v?.cent ?? p.precoCent, deCent: v ? p.precoCent : null, arte: numArte(p.nome), foto: S.fotos[id], ate, de: v?.de, titulo: S.titulo === 'outro' ? S.outro || 'Oferta' : S.titulo || TEMAS[S.tema].auto || (v ? 'Oferta' : 'Fresquinho'), valida: !ate ? '' : fut && v.de !== ate ? `Válido de ${dma(v.de)} a ${dma(ate)} ou enquanto durar o estoque.` : fut || ate === t ? `Válido somente em ${dma(ate)} ou enquanto durar o estoque.` : `Válido até ${dma(ate)} ou enquanto durar o estoque.` }
+    return { id, nome: S.textos[id]?.nome || (m ? m[1] : p.nome), frase: S.textos[id]?.frase, un: m ? m[2].toLowerCase() : p.unidade, cent: v?.cent ?? p.precoCent, deCent: v ? p.precoCent : null, foto: S.fotos[id], ate, de: v?.de, titulo: S.titulo === 'outro' ? S.outro || 'Oferta' : S.titulo || TEMAS[S.tema].auto || (v ? 'Oferta' : 'Fresquinho'), valida: !ate ? '' : fut && v.de !== ate ? `Válido de ${dma(v.de)} a ${dma(ate)} ou enquanto durar o estoque.` : fut || ate === t ? `Válido somente em ${dma(ate)} ou enquanto durar o estoque.` : `Válido até ${dma(ate)} ou enquanto durar o estoque.` }
   }
   /** cada arte sabe se desenhar em qualquer tamanho */
   const artes = () => {
@@ -173,7 +202,7 @@ export async function cartazes(x, arg) {
 
   const rad = (n, v, tx, on) => h`<label><input type="radio" name="${n}" value="${v}" ${on ? h`checked` : ''}><span>${tx}</span></label>`, sel = (r, n, ops, at) => h`<label class="campo">${r}<select name="${n}">${ops.map(([v, tx]) => h`<option value="${v}" ${v === at ? h`selected` : ''}>${tx}</option>`)}</select></label>`
   const desenha = () => x.poe(h`<div class="cab"><h1>Cartazes</h1></div><div class="abas">${[['cartaz', 'Cartaz'], ['encarte', 'Encarte'], ['aviso', 'Aviso']].map(([k, n]) => h`<button data-a="tipo" data-t="${k}" aria-pressed="${String(S.tipo === k)}">${n}</button>`)}</div>
-    <div class="ctz"><section class="c pilha"><div class="ctz-v" data-v></div><div class="ctz-n" data-n></div></section><form class="pilha" data-o><section class="c pilha"><h2>Tema</h2><div class="temas" role="group" aria-label="Tema">${Object.entries(TEMAS).map(([k, y]) => h`<button type="button" data-a="tema" data-t="${k}" aria-pressed="${S.tema === k}"><canvas data-mini="${k}" width="168" height="238" aria-hidden="true"></canvas><span>${y.nome}</span></button>`)}</div><fieldset class="cores"><legend>Cor</legend>${CORES.map(([v, n]) => h`<label title="${n}"><input type="radio" name="cor" value="${v}" aria-label="${n}" ${S.cor === v ? h`checked` : ''}><span style="${v ? `background:${v}` : ''}">${v ? '' : 'Tema'}</span></label>`)}<label class="livre" title="Outra cor"><input type="color" name="corLivre" value="${S.cor || '#0b5a34'}" aria-label="Outra cor"></label></fieldset></section>
+    <div class="ctz"><section class="c pilha"><div class="ctz-v" data-v></div><div class="ctz-n" data-n></div><div class="ctz-f" data-pf></div></section><form class="pilha" data-o><section class="c pilha"><h2>Tema</h2><div class="temas" role="group" aria-label="Tema">${Object.entries(TEMAS).map(([k, y]) => h`<button type="button" data-a="tema" data-t="${k}" aria-pressed="${S.tema === k}"><canvas data-mini="${k}" width="168" height="238" aria-hidden="true"></canvas><span>${y.nome}</span></button>`)}</div><button type="button" class="b s m" data-a="topo">${ic('imagem')}${S.topo ? 'Trocar a foto do topo' : 'Pôr foto no topo'}</button><fieldset class="cores"><legend>Cor</legend>${CORES.map(([v, n]) => h`<label title="${n}"><input type="radio" name="cor" value="${v}" aria-label="${n}" ${S.cor === v ? h`checked` : ''}><span style="${v ? `background:${v}` : ''}">${v ? '' : 'Tema'}</span></label>`)}<label class="livre" title="Outra cor"><input type="color" name="corLivre" value="${S.cor || '#0b5a34'}" aria-label="Outra cor"></label></fieldset></section>
     ${S.tipo === 'aviso' ? h`<section class="c pilha"><label class="campo">Título<input name="avisoT" value="${S.avisoT}" maxlength="24" autocomplete="off"></label><label class="campo">Recado<input name="avisoP" value="${S.avisoP}" maxlength="140" placeholder="Domingo abrimos das 7h às 13h" autocomplete="off"></label></section>`
     : h`<section class="c pilha"><div class="dt"><h2>Produtos</h2><span class="mu pq" data-qt></span></div><div class="bus2"><input class="in" data-q placeholder="Produto: nome ou código" autocomplete="off" enterkeyhint="done" aria-label="Produto"><div class="acha" data-sug></div></div><div class="lin f"><button type="button" class="b s m" data-a="colar">Colar lista</button>${Object.keys(vale).length ? h`<button type="button" class="b s m" data-a="promos">Em promoção</button>` : ''}<button type="button" class="b s m" data-a="limpa">Limpar</button></div><div class="plis" data-ls></div></section>`}
     <section class="c pilha">${S.tipo === 'encarte' ? sel('Tamanho', 'post', Object.entries(POSTS).map(([k, y]) => [k, y.t]), S.post) : sel('Tamanho', 'folha', Object.entries(FOLHAS).map(([k, y]) => [k, y.t]), S.folha)}
@@ -181,23 +210,30 @@ export async function cartazes(x, arg) {
     <div class="fixo"><span class="sep mu pq" data-rs></span><button class="b s" data-a="manda">${ic('envia')}Enviar</button><button class="b" data-a="imprime">Imprimir</button></div>`, ac)
   let vez = 0, vezM = 0, capa
   /** miniaturas: cada tema já com o produto e a cor escolhidos */
-  const minis = async () => { capa = S.ids[0]; const eu = ++vezM, r = x.raiz(); await prepara(); const ex = S.ids[0] ? item(S.ids[0]) : { nome: 'Tomate', un: 'kg', cent: 499, deCent: 699, arte: 1, titulo: 'Oferta', valida: '' }; for (const cv of $$('[data-mini]', r)) { if (eu !== vezM || !cv.isConnected) return; const k = cv.dataset.mini, c = cv.getContext('2d'); c.clearRect(0, 0, 168, 238); await cartaz(c, 168, 238, { ...ex, valida: '', titulo: S.titulo === 'outro' ? ex.titulo : S.titulo || TEMAS[k].auto || (ex.deCent ? 'Oferta' : 'Fresquinho') }, { tema: k, cor: S.cor, limite: '' }); await new Promise((ok) => setTimeout(ok)) } }
+  const minis = async () => { capa = S.ids[0]; const eu = ++vezM, r = x.raiz(); await prepara(); const ex = S.ids[0] ? item(S.ids[0]) : { nome: 'Tomate', un: 'kg', cent: 499, deCent: 699, titulo: 'Oferta', valida: '' }; for (const cv of $$('[data-mini]', r)) { if (eu !== vezM || !cv.isConnected) return; const k = cv.dataset.mini, c = cv.getContext('2d'); c.clearRect(0, 0, 168, 238); await cartaz(c, 168, 238, { ...ex, valida: '', titulo: S.titulo === 'outro' ? ex.titulo : S.titulo || TEMAS[k].auto || (ex.deCent ? 'Oferta' : 'Fresquinho') }, { tema: k, cor: S.cor, limite: '', topo: S.topo }); await new Promise((ok) => setTimeout(ok)) } }
   const atualiza = async () => {
-    if (capa !== S.ids[0]) minis()
+    lembra(); if (capa !== S.ids[0]) minis()
     const r = x.raiz(), eu = ++vez, as = artes(), n = as.length; S.ver = Math.max(0, Math.min(S.ver, n - 1))
     if ($('[data-ls]', r)) { $('[data-qt]', r).textContent = n ? `${S.ids.length} ${S.ids.length === 1 ? 'escolhido' : 'escolhidos'}` : ''; pinta($('[data-ls]', r), S.ids.map((id) => { const p = acha(id), i = item(id); return h`<div class="pli foto">${arte(p.nome)}<span><b>${p.nome}</b><small>${i.deCent ? h`<s>${R(i.deCent)}</s> por <b class="pro">${R(i.cent)}</b>` : R(i.cent)}/${i.un}</small></span><div class="pb"><button type="button" class="b s m" data-a="edita" data-id="${id}">Texto</button><button type="button" class="b s m" data-a="foto" data-id="${id}">Foto</button><button type="button" class="x" data-a="tira" data-id="${id}" aria-label="Tirar ${p.nome}">${ic('fecha')}</button></div></div>` })) }
     $('[data-rs]', r).textContent = !n ? '' : S.tipo === 'encarte' ? `${n} ${n === 1 ? 'encarte' : 'encartes'}` : `${n} ${n === 1 ? 'cartaz' : 'cartazes'} · ${folhas(n)} ${folhas(n) === 1 ? 'folha' : 'folhas'}`
     for (const b of $$('.fixo button', r)) b.disabled = !n; pinta($('[data-n]', r), n > 1 ? h`<button type="button" class="b s m" data-a="ant" aria-label="Anterior" ${S.ver ? '' : h`disabled`}>${ic('volta')}</button><span class="mu">${S.ver + 1} de ${n}</span><button type="button" class="b s m" data-a="prox" aria-label="Próximo" ${S.ver < n - 1 ? '' : h`disabled`}>${ic('seta')}</button>` : '')
-    const v = $('[data-v]', r); if (!n) return pinta(v, h`<div class="vazio">Escolha um produto para ver o cartaz aqui.</div>`)
+    pintaFoto(r); const v = $('[data-v]', r); if (!n) return pinta(v, h`<div class="vazio">Escolha um produto para ver o cartaz aqui.</div>`)
     await prepara(); const [w, a] = medida(), e = 900 / Math.max(w, a), cv = tela(w * e, a * e); await as[S.ver].des(cv.getContext('2d'), cv.width, cv.height); if (eu !== vez || !v.isConnected) return
     cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Prévia de ' + as[S.ver].nome.replace(/-/g, ' ')); v.replaceChildren(cv)
+  }
+  /** embaixo da prévia: a foto do produto que está na tela, com tamanho e posição */
+  let dela; const pintaFoto = (r) => {
+    const v = $('[data-pf]', r), id = S.tipo === 'cartaz' ? S.ids[S.ver] : null, f = S.fotos[id], ch = id && id + (f ? f.recorte ? 'r' : 'f' : ''); if (ch === dela && v.firstChild) return; dela = ch; if (!id) return pinta(v, ''); const q = f?.aj ?? {}, reg = (n, t, a, b, val) => h`<label class="reg"><span>${t}</span><input type="range" name="${n}" min="${a}" max="${b}" value="${val}"></label>`
+    pinta(v, f ? h`<div class="reg-g">${reg('z', 'Tamanho', f.recorte ? 50 : 100, f.recorte ? 160 : 300, Math.round((q.z ?? 1) * 100))}${reg('x', 'Lado', -100, 100, Math.round((q.x ?? 0) * 100))}${reg('y', 'Altura', -100, 100, Math.round((q.y ?? 0) * 100))}</div><button type="button" class="b s" data-a="foto" data-id="${id}">${ic('camera')}Trocar a foto</button>` : h`<button type="button" class="b" data-a="foto" data-id="${id}">${ic('camera')}Pôr a foto</button>`)
+    let esp; v.oninput = (e) => { const f = S.fotos[id]; if (!f) return; f.aj = { ...f.aj, [e.target.name]: Number(e.target.value) / 100 }; atualiza(); clearTimeout(esp); esp = setTimeout(() => guarda(id, f).catch(() => {}), 500) }
   }
   const jpeg = (cv) => cv.toDataURL('image/jpeg', .93)
   const ac = {
     tema: ({ t: k }) => { S.tema = k; for (const y of $$('[data-a=tema]', x.raiz())) y.setAttribute('aria-pressed', y.dataset.t === k); atualiza() },
     tipo: ({ t: k }) => { S.tipo = k; S.ver = 0; monta() }, ant: () => { S.ver--; atualiza() }, prox: () => { S.ver++; atualiza() },
     tira: ({ id }) => { S.ids = S.ids.filter((y) => y !== id); atualiza() }, limpa: () => { S.ids = []; atualiza() }, promos: () => { S.ids = [...new Set([...S.ids, ...Object.keys(vale)])]; atualiza() },
-    foto: ({ id }) => janelaFoto({ api: x.api, id, nome: acha(id).nome, atual: S.fotos[id], pronto: (cv) => { if (cv) S.fotos[id] = cv; else delete S.fotos[id]; if (S.tipo === 'cartaz') S.ver = S.ids.indexOf(id); atualiza(); minis() } }),
+    topo: () => janelaFoto({ api: x.api, id: TOPO, nome: 'topo do cartaz', topo: true, atual: S.topo, pronto: (cv) => { S.topo = cv; $('[data-a=topo]', x.raiz()).lastChild.textContent = cv ? 'Trocar a foto do topo' : 'Pôr foto no topo'; atualiza(); minis() } }),
+    foto: ({ id }) => janelaFoto({ api: x.api, id, nome: acha(id).nome, atual: S.fotos[id], pronto: (cv) => { if (cv) S.fotos[id] = cv; else delete S.fotos[id]; if (S.tipo === 'cartaz') S.ver = S.ids.indexOf(id); dela = null; atualiza(); minis() } }),
     edita: ({ id }) => { const i = item(id); janela('Texto do cartaz', h`<label class="campo">Nome no cartaz<input name="nome" value="${i.nome}" maxlength="60" autocomplete="off"></label><label class="campo">Frase (opcional)<input name="frase" value="${i.frase ?? ''}" maxlength="60" placeholder="Madura, ótima para vitamina" autocomplete="off"></label><p class="mu pq">O preço não muda aqui: é sempre o do caixa.</p><div class="lin f"><button class="b">Salvar</button></div>`, { rasc: false, aoEnviar: (f) => { S.textos[id] = { nome: f.nome.trim(), frase: f.frase.trim() }; if (S.tipo === 'cartaz') S.ver = S.ids.indexOf(id); atualiza() } }) },
     colar: () => janela('Colar lista', h`<label class="campo">Um produto por linha<textarea name="l" rows="8" placeholder="Banana prata 5,99&#10;Tomate 4,99&#10;Alface" autofocus></textarea><small>Com ou sem preço. O cartaz sai sempre com o preço do caixa.</small></label><div class="lin f"><button class="b">Usar esta lista</button></div>`, { rasc: false, aoEnviar: (f) => {
       const fora = [], dif = []; let pos = 0
@@ -226,7 +262,7 @@ export async function cartazes(x, arg) {
     },
   }
   const monta = () => {
-    desenha(); const r = x.raiz(), q = $('[data-q]', r), sug = $('[data-sug]', r), f = $('[data-o]', r)
+    dela = null; desenha(); const r = x.raiz(), q = $('[data-q]', r), sug = $('[data-sug]', r), f = $('[data-o]', r)
     f.onsubmit = (e) => e.preventDefault()
     const poeP = (id) => { S.ids.push(id); S.ver = S.tipo === 'cartaz' ? S.ids.length - 1 : 0; q.value = ''; pinta(sug, ''); atualiza() }
     const busca = () => { const k = tira(q.value.trim()), l = k ? ativos.filter((p) => !S.ids.includes(p.id) && (tira(p.nome).includes(k) || Number(p.plu) === Number(k))).slice(0, 5) : []; pinta(sug, l.length ? l.map((p) => h`<button type="button" data-add="${p.id}">${arte(p.nome)}<span><b>${p.nome}</b><small>${R(item(p.id).cent)}/${p.unidade}</small></span></button>`) : k ? h`<p class="mu pq">Nenhum produto com esse nome.</p>` : '') }
@@ -234,5 +270,5 @@ export async function cartazes(x, arg) {
     f.onkeydown = (e) => { if (e.key === 'Enter' && e.target === q) { e.preventDefault(); const b = $('[data-add]', sug); if (b) poeP(b.dataset.add) } }; f.onclick = (e) => { const b = e.target.closest('[data-add]'); if (b) poeP(b.dataset.add) }
     minis(); return atualiza()
   }
-  await monta(); const fs = await guardadas(ativos.map((p) => p.id)); if (Object.keys(fs).length) { S.fotos = { ...fs, ...S.fotos }; atualiza(); minis() }
+  await monta(); const fs = await guardadas([TOPO, ...ativos.map((p) => p.id)]); if (Object.keys(fs).length) { S.topo ??= fs[TOPO] ?? null; delete fs[TOPO]; dela = null; S.fotos = { ...fs, ...S.fotos }; atualiza(); minis() }
 }

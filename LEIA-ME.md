@@ -94,4 +94,4 @@ Abra o Prompt em `%LOCALAPPDATA%\BomMix\app` e antes rode `set BOMMIX_DADOS=%LOC
 - **Balança, impressoras, etiquetadora e este instalador:** testados por simulação, ainda não em equipamento real.
 
 ## Código
-`public/nucleo` tem as regras; `servidor.js`, a API e o banco; `impressao.js`, a fila de papel; `npm test` roda os testes. Fonte Inter, licença SIL OFL 1.1.
+`public/nucleo` tem as regras; `servidor.js`, a API e o banco; `impressao.js`, a fila de papel; `npm test` roda os testes. Fontes Inter, Anton e Montserrat, licença SIL OFL 1.1.
