@@ -9,7 +9,7 @@ const emBlob = (cv, t = 'image/png', q) => new Promise((ok) => cv.toBlob(ok, t, 
 /** todas as fotos guardadas, já abertas: { produtoId: canvas } */
 export async function guardadas(ids) { const s = {}; try { for (const id of ids) { const x = await bd('readonly', (o) => o.get(id)); if (x) s[id] = Object.assign(await emTela(new Blob([x.b], { type: x.t })), { recorte: x.recorte, ilustrativa: x.ilustrativa, aj: x.aj }) } } catch { /* navegador sem armazenamento: segue sem foto */ } return s }
 export const guarda = async (id, cv) => { const t = cv.recorte ? 'image/png' : 'image/jpeg', b = await (await emBlob(cv, t, .9)).arrayBuffer(); await bd('readwrite', (o) => o.put({ b, t, recorte: !!cv.recorte, ilustrativa: !!cv.ilustrativa, aj: cv.aj ?? null }, id)) }
-const apaga = (id) => bd('readwrite', (o) => o.delete(id))
+export const apaga = (id) => bd('readwrite', (o) => o.delete(id))
 
 /** Tira o fundo liso: entra pelas bordas enquanto a cor for a do fundo. Devolve null se o fundo não é liso. */
 export function tiraFundo(cv) {
@@ -53,7 +53,7 @@ export function janelaFoto({ api, id, nome, atual, pronto, topo }) {
       pinta($('[data-r]', d), h`<div class="ft-g">${fotos.map((f, n) => h`<button type="button" data-g="${n}" aria-label="${f.t}"></button>`)}</div>`); $('[data-r]', d).fotos = fotos
       await Promise.all(fotos.map(async (f, n) => { const b = $(`[data-g="${n}"]`, d); try { const u = await naBase(await (await pede(api, 'baixar', { u: f.p })).blob()); if (b?.isConnected) pinta(b, h`<img src="${u}" alt="">`) } catch { b?.remove() } }))
     },
-    cria: async () => { s('A IA está criando a foto. Leva uns 10 segundos…'); poe(await comIA(null)); s('Confira se parece com o que você vende. O cartaz leva o aviso "Imagem ilustrativa".') },
+    cria: async () => { s('A IA está criando a foto. Leva uns 10 segundos…'); poe(await comIA(null)); s('Confira se parece com o que você vende.') },
     melhora: async () => { s('A IA está melhorando a foto. Leva uns 10 segundos…'); poe(await comIA(cv)); s('Confira se continua igual ao seu produto. Se não gostou, toque em Desfazer.') },
     fundo: async () => { s('Tirando o fundo…'); await new Promise((r) => setTimeout(r, 30)); const n = tiraFundo(cv); if (n) { poe(n); return s('Pronto, sem fundo.') } if (!web) throw new Error('O fundo desta foto não é liso. Tire a foto sobre um papel branco.'); s('O fundo não é liso. A IA está recortando…'); poe(await comIA(cv)); s('Confira se continua igual ao seu produto. Se não gostou, toque em Desfazer.') },
     volta: () => { cv = volta.pop(); botoes(); s('') }, sem: () => { poe(null); s('') },

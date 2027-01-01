@@ -27,7 +27,7 @@ async function camadas(cs, S, W, H) {
   const lisa = await faz(W, H, (c) => palco(c, W, H, T, tv ? W * .26 : W / 2, H * .42))
   const cab = await faz(W, tH + u * 9, (c) => topo(c, W, tH, T, cs[0].tit, u, S)), pe = await faz(W, pH, (c) => rodape(c, W, pH, pH, T, u, cs.find((y) => y.i?.valida)?.i.valida ?? ''))
   const tw = W * .92, ta = H * (tv ? .5 : q ? .42 : .3), tit = await faz(tw, ta, (c) => T.cinza ? texto(c, cs[0].tit.toUpperCase(), 0, 0, tw, ta, { max: 2, cor: '#000' }) : letreiro(c, cs[0].tit, tw * .05, ta * .1, tw * .9, ta * .78, T))
-  const logoA = u * (tv ? 15 : 13), lw = await (async () => { const c = tela(W, logoA).getContext('2d'); return marca(c, 0, 0, logoA, '#fff') })(), logo = await faz(lw + 4, logoA, (c) => marca(c, 0, 0, logoA, T.cinza ? '#000' : '#ffffff', T.cinza)), mas = await img('/icones/mascote.webp')
+  const logoA = u * (tv ? 15 : 13), lw = await (async () => { const c = tela(W, logoA).getContext('2d'); return marca(c, 0, 0, logoA, '#fff') })(), lp = logoA * .16, logo = await faz(lw + 2 * lp, logoA + 2 * lp, (c) => { if (!T.cinza) { c.shadowColor = '#00000099'; c.shadowBlur = lp * .8; c.shadowOffsetY = lp * .2 } return marca(c, lp, lp, logoA, T.cinza ? '#000' : '#ffffff', T.cinza) }), mas = await img('/icones/mascote.webp')
   const prods = []
   for (const s of cs) if (s.k === 'prod') {
     const i = s.i, f = i.foto, y0 = tH + u * 3, y1 = H - pH - u * 3, aU = y1 - y0, M = W * (tv ? .04 : .05), m = u * 5, A = {}
