@@ -1,4 +1,4 @@
-# Mega Hortifruti 0.10
+# Mega Hortifruti 0.11
 
 ## Computador do caixa (Windows 10 ou 11)
 1. Clique com o botão direito no arquivo .zip e escolha **Extrair tudo**.

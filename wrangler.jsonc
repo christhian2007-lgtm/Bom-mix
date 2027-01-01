@@ -8,6 +8,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "vars": { "SERVIDOR": "https://xlnnaidsauogpioxaurd.supabase.co" },
-  "ratelimits": [{ "name": "ENTRADA", "namespace_id": "88101", "simple": { "limit": 20, "period": 60 } }],
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/imagem/*"] }
+  "ratelimits": [{ "name": "ENTRADA", "namespace_id": "88101", "simple": { "limit": 20, "period": 60 } }, { "name": "FOTOS", "namespace_id": "88102", "simple": { "limit": 90, "period": 60 } }, { "name": "IAFOTO", "namespace_id": "88103", "simple": { "limit": 8, "period": 60 } }],
+  // IA de imagem da Cloudflare, só para as fotos dos cartazes: cota diária gratuita, sem chave
+  "ai": { "binding": "AI" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/imagem/*", "/foto/*"] }
 }
