@@ -137,6 +137,7 @@ dialog .lin.dois{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}.
 .ceas.ok{background:#f2fbdd!important}.ceas.ok .chk i{color:var(--lima)!important}.barras i.top{background:#8ed400!important}
 @media(min-width:801px) and (max-width:1120px){.dre td,.dre th{padding:9px 4px;font-size:14px}}
 .ceas .m{overflow-wrap:anywhere}.ceas .v b{font-size:15px}
+[data-lc]{display:grid;gap:10px}.ceas .chk.por i{border:0;background:#e7f6d0;color:var(--folha);width:34px;height:34px;border-radius:50%}.ceas-t{font-size:15px;margin:10px 0 0}.larg{width:100%}
 @media(max-width:359px){.ceas{grid-template-columns:44px minmax(0,1fr)}.ceas .corpo{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding-right:10px}.ceas .v b{font-size:13px}.ceas .v{max-width:96px}.ceas .v b{white-space:normal}.ceas .m{overflow-wrap:anywhere}.ceas .m b{font-size:15px}}
 @media(max-width:800px){#avisos{top:auto;bottom:calc(92px + env(safe-area-inset-bottom))}.tecla #avisos{bottom:calc(var(--tecla) + 12px)}}
 /* abertura */
